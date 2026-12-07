@@ -1,0 +1,102 @@
+<div class="page">
+  <header class="page-head">
+    <div>
+      <h1>Supplier concentration</h1>
+      <p>
+        For each buyer: how much of their ordering goes to one supplier, what that costs against other suppliers,
+        which cheaper quotations were passed over, who approved the orders and whether contact details overlap.
+        High concentration alone is not fraud; exclusive distribution agreements are taken into account.
+      </p>
+    </div>
+  </header>
+
+  @for (b of buyers(); track b.buyerId) {
+    <section class="panel buyer" [class]="'panel buyer risk-' + b.risk">
+      <div class="b-head">
+        <div>
+          <h2>{{ b.buyer }}</h2>
+          <p class="muted">{{ b.orders }} purchase orders, {{ b.value | lkr }}</p>
+        </div>
+        <risk-chip [risk]="b.risk" [label]="b.risk === 'ok' ? 'No concern' : b.risk === 'high' ? 'Investigate' : b.risk === 'medium' ? 'Review' : 'Explained'" />
+      </div>
+
+      <div class="mix">
+        <div class="mix-bar" role="img" [attr.aria-label]="'Order share: ' + b.topSupplier + ' ' + b.topSharePct + '%'">
+          @for (m of b.mix; track m.supplierId; let first = $first) {
+            <i [class.top]="first" [style.flex-grow]="m.sharePct" [attr.title]="m.name + ': ' + m.orders + ' orders'"></i>
+          }
+          <em class="limit" [style.left.%]="rules().concentrationPct" title="Concentration threshold"></em>
+        </div>
+        <ul class="mix-legend">
+          @for (m of b.mix; track m.supplierId; let first = $first) {
+            <li><i [class.top]="first"></i>{{ m.name }} <b class="num">{{ m.sharePct }}%</b> <span class="muted">({{ m.orders }})</span></li>
+          }
+        </ul>
+      </div>
+
+      <div class="body">
+        <ul class="ind">
+          @for (i of indicators(b); track i.label) {
+            <li [class.bad]="i.bad">
+              <lucide-icon [name]="i.bad ? 'triangle-alert' : 'circle-check'" [size]="16" />
+              <div><span>{{ i.label }}</span><b>{{ i.value }}</b></div>
+            </li>
+          }
+        </ul>
+        <div class="side">
+          <div class="cost">
+            <span class="muted">Estimated extra cost</span>
+            <b class="display-num">{{ (b.extraCost > b.bypassedCost ? b.extraCost : b.bypassedCost) | lkr }}</b>
+            <small class="muted">Price premium on orders to {{ b.topSupplier }}. Passed-over quotes alone account for {{ b.bypassedCost | lkr }} of it.</small>
+          </div>
+          <div class="callout" [class.warn]="!b.explained && b.risk !== 'ok'">
+            <lucide-icon [name]="b.explained ? 'info' : 'scale'" [size]="18" />
+            <div>
+              @if (b.explained) {
+                {{ b.exclusiveSharePct }}% of these orders are for parts only {{ b.topSupplier }} distributes, which explains most of the concentration.
+              } @else if (b.risk === 'ok') {
+                Orders are spread across suppliers.
+              } @else {
+                No exclusive distribution agreement covers these parts ({{ b.exclusiveSharePct }}% exclusive). Check product availability and the buyer's declared interests before drawing conclusions.
+              }
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  } @empty {
+    <div class="panel empty">Not enough purchase orders per buyer to analyse yet ({{ rules().minOrders }} needed).</div>
+  }
+
+  <section class="panel">
+    <div class="panel-head"><div><h2>Quotations</h2><p>Where a more expensive quote was chosen, the buyer's reason is shown</p></div></div>
+    <div class="panel-body table-wrap">
+      <table class="data">
+        <thead><tr><th>Request</th><th>Buyer</th><th>Part</th><th>Quotes, cheapest first</th><th class="r">Extra paid</th><th>Reason given</th></tr></thead>
+        <tbody>
+          @for (q of quotations(); track q.id) {
+            <tr [class.flag-medium]="extra(q) > 0">
+              <td><div class="cell-main num">{{ q.id }}</div><div class="cell-sub">{{ q.date | when }}</div></td>
+              <td>{{ lk.userName(q.buyerId) }}</td>
+              <td>{{ q.qty }} × {{ lk.partName(q.partId) }}</td>
+              <td>
+                <div class="quotes">
+                  @for (x of sorted(q); track x.supplierId; let first = $first) {
+                    <span class="q" [class.sel]="x.supplierId === q.selectedSupplierId" [class.cheap]="first">
+                      {{ lk.supplierName(x.supplierId) }} <b class="num">{{ x.unitPrice | lkr }}</b>
+                      @if (x.supplierId === q.selectedSupplierId) { <lucide-icon name="check" [size]="12" [strokeWidth]="3" /> }
+                    </span>
+                  }
+                </div>
+              </td>
+              <td class="r"><b [class.high]="extra(q) > 0">{{ extra(q) | lkr }}</b></td>
+              <td class="muted">{{ q.reason || (extra(q) > 0 ? 'None given' : '') }}</td>
+            </tr>
+          } @empty {
+            <tr><td colspan="6" class="empty">No quotations recorded. Buyers record them on the Supplier pricing page.</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>

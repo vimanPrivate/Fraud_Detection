@@ -6,7 +6,7 @@
 .t-head p { font-size: 13.5px; }
 .t-head p b { font-weight: 600; color: var(--ink); }
 .rate { text-align: right; display: grid; }
-.rate .display-num { font-size: 44px; font-weight: 700; line-height: 1; }
+.rate .display-num { font-size: 44px; font-weight: 700; line-height: 1; white-space: nowrap; }
 .rate .display-num.high { color: var(--high); }
 .rate .display-num.medium { color: var(--medium); }
 .rate small { color: var(--muted); font-size: 12px; margin-top: 4px; }
@@ -51,3 +51,14 @@ blockquote span { font-size: 12px; }
   .ticket { grid-template-columns: 1fr; }
   .t-side { border-left: 0; border-top: 1px solid var(--line); }
 }
+
+.refund-checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 13.5px; }
+.refund-checks li { display: flex; gap: 8px; align-items: center; }
+.refund-checks li.ok lucide-icon { color: var(--ok); }
+.refund-checks li.fail { color: var(--high); }
+.small { font-size: 12.5px; }
+.confirm { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; cursor: pointer; }
+.confirm input { width: 18px; height: 18px; accent-color: var(--accent); flex: none; }
+.cmp { display: flex; gap: 8px; align-items: center; margin-top: 6px; flex-wrap: wrap; }
+.callout p { margin-top: 2px; }
+.rate .display-num { font-size: 34px; }

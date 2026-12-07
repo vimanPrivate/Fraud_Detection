@@ -33,10 +33,11 @@
   --ok: #3dd6b0;              /* coolant teal */
   --ok-soft: rgba(61, 214, 176, 0.13);
 
-  /* categorical series - validated for the dark surface */
-  --s-procurement: #6874f0;
-  --s-inventory: #2e9fb5;
-  --s-discount: #b98a2e;
+  /* categorical series (one per area) - validated for the dark surface */
+  --a-purchasing: #6874f0;
+  --a-inventory: #2e9fb5;
+  --a-sales: #b98a2e;
+  --a-cash: #c0569b;
 
   --shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 18px 40px -24px rgba(0, 0, 0, 0.7);
 }
@@ -64,9 +65,10 @@
   --low-soft: rgba(93, 111, 140, 0.12);
   --ok: #0f9a7a;
   --ok-soft: rgba(15, 154, 122, 0.1);
-  --s-procurement: #4b55d8;
-  --s-inventory: #1b8399;
-  --s-discount: #a0731c;
+  --a-purchasing: #4b55d8;
+  --a-inventory: #1b8399;
+  --a-sales: #a0731c;
+  --a-cash: #a8407f;
   --shadow: 0 1px 2px rgba(20, 32, 52, 0.05), 0 12px 30px -20px rgba(20, 32, 52, 0.35);
 }
 
@@ -360,6 +362,7 @@ table.data .r { text-align: right; font-variant-numeric: tabular-nums; }
   padding: 0 12px;
   border-radius: 999px;
   cursor: pointer;
+  white-space: nowrap;
 }
 .seg button.on { background: var(--raise); color: var(--ink); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2); }
 
@@ -405,3 +408,30 @@ b.low, .num.low { color: var(--low); }
 .equation.risk-medium { border-color: color-mix(in srgb, var(--medium) 55%, transparent); }
 .equation.risk-low { border-color: color-mix(in srgb, var(--low) 55%, transparent); }
 .form-error { color: var(--high); font-size: 13px; font-weight: 500; }
+select.input.pill { height: 36px; width: auto; border-radius: 999px; padding: 0 14px; }
+
+/* check list used by three-way match and refunds */
+.checks-row { display: flex; gap: 6px; flex-wrap: wrap; }
+.check {
+  display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px 0 6px; border-radius: 6px;
+  font-size: 11.5px; font-weight: 550; background: var(--ok-soft); color: var(--ok);
+}
+.check.fail { background: var(--high-soft); color: var(--high); }
+.check.pending { background: var(--raise); color: var(--muted); }
+
+/* tabs used on pages with several record types */
+.page-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); }
+.page-tabs button {
+  background: none; border: 0; border-bottom: 2px solid transparent; color: var(--muted);
+  font: 550 13.5px var(--font-body); padding: 10px 14px; cursor: pointer; display: inline-flex; gap: 8px; align-items: center;
+}
+.page-tabs button.on { color: var(--ink); border-bottom-color: var(--accent); }
+.page-tabs em { font-style: normal; font-size: 11.5px; min-width: 20px; height: 18px; padding: 0 6px; border-radius: 999px; background: var(--medium-soft); color: var(--medium); display: inline-grid; place-items: center; font-weight: 650; }
+
+.callout { display: flex; gap: 12px; padding: 14px 16px; border-radius: var(--r-md); background: var(--bg-2); border: 1px solid var(--line); font-size: 13px; color: var(--ink-2); }
+.callout lucide-icon { color: var(--accent); flex: none; margin-top: 1px; }
+.callout.warn { background: var(--medium-soft); border-color: transparent; }
+.callout.warn lucide-icon { color: var(--medium); }
+.callout.bad { background: var(--high-soft); border-color: transparent; }
+.callout.bad lucide-icon { color: var(--high); }
+.callout b { color: var(--ink); font-weight: 600; }

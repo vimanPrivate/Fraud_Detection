@@ -1,11 +1,18 @@
 <div class="page">
   <header class="page-head">
     <div>
-      <h1>Discount approvals</h1>
-      <p>Invoices with a discount above {{ limit() }}% are held here. You cannot approve an invoice you raised yourself.</p>
+      <h1>Approvals</h1>
+      <p>Everything held by a control waits here for an independent decision. You cannot decide on anything you raised yourself.</p>
     </div>
   </header>
 
+  <div class="page-tabs" role="tablist">
+    <button role="tab" [class.on]="tab() === 'discounts'" (click)="tab.set('discounts')">Discounts @if (pending().length) {<em>{{ pending().length }}</em>}</button>
+    <button role="tab" [class.on]="tab() === 'refunds'" (click)="tab.set('refunds')">Refunds @if (pendingRefunds().length) {<em>{{ pendingRefunds().length }}</em>}</button>
+    <button role="tab" [class.on]="tab() === 'payments'" (click)="tab.set('payments')">Supplier payments @if (heldPayments().length) {<em>{{ heldPayments().length }}</em>}</button>
+  </div>
+
+  @if (tab() === 'discounts') {
   <section class="queue">
     @for (inv of pending(); track inv.id) {
       <article class="panel ticket">
@@ -106,6 +113,111 @@
           </tbody>
         </table>
       </div>
+    </section>
+  }
+  }
+
+  @if (tab() === 'refunds') {
+    <section class="queue">
+      @for (r of pendingRefunds(); track r.id) {
+        <article class="panel ticket">
+          <div class="t-main">
+            <div class="t-head">
+              <div>
+                <span class="muted num">{{ r.id }} · {{ r.date | when }}</span>
+                <h2>{{ r.customer }}</h2>
+                <p class="ink-2">Processed by <b>{{ lk.userName(r.processedBy) }}</b>: {{ r.qty }} × {{ lk.partName(r.partId) }} against {{ r.invoiceNumber }}</p>
+              </div>
+              <div class="rate">
+                <span class="display-num" [class]="'display-num ' + r.evaluation.risk">{{ r.amount | lkr }}</span>
+                <small>refund requested</small>
+              </div>
+            </div>
+            <ul class="refund-checks">
+              @for (c of refundChecks; track c.key) {
+                @if (c.key !== 'independentApproval') {
+                  <li [class]="refundState(r, c.key)">
+                    <lucide-icon [name]="refundState(r, c.key) === 'ok' ? 'circle-check' : 'circle-x'" [size]="16" />
+                    {{ refundState(r, c.key) === 'ok' ? c.label + ' checked' : c.fail }}
+                  </li>
+                }
+              }
+            </ul>
+            @if (r.evaluation.invoiceId) { <p class="muted small">Most that can be refunded for this line: {{ r.evaluation.maxRefundable | lkr }}</p> }
+            @if (r.reason) { <blockquote><span class="muted">Reason given</span>{{ r.reason }}</blockquote> }
+          </div>
+          <div class="t-side">
+            <h3>Decision</h3>
+            @if (r.processedBy === auth.user()?.id) {
+              <p class="own"><lucide-icon name="ban" [size]="15" />You processed this refund, so another manager must decide.</p>
+            } @else {
+              <label class="field"><span>Note</span><textarea class="input" rows="2" [(ngModel)]="notes[r.id]" [name]="'n' + r.id" placeholder="Required when rejecting"></textarea></label>
+              @if (seriousFails(r).length) {
+                <label class="confirm"><input type="checkbox" [(ngModel)]="overrides[r.id]" [name]="'o' + r.id" /> I have checked the {{ seriousFails(r).length }} failed item{{ seriousFails(r).length > 1 ? 's' : '' }} and still want to approve</label>
+              }
+              @if (errors()[r.id]) { <p class="form-error">{{ errors()[r.id] }}</p> }
+              <div class="actions">
+                <button class="btn danger" (click)="decideRefund(r, 'REJECTED')" [disabled]="busy() === r.id"><lucide-icon name="x" [size]="16" />Reject refund</button>
+                <button class="btn ok" (click)="decideRefund(r, 'APPROVED')" [disabled]="busy() === r.id"><lucide-icon name="check" [size]="16" />Approve</button>
+              </div>
+            }
+          </div>
+        </article>
+      } @empty {
+        <div class="panel empty"><lucide-icon name="shield-check" [size]="28" /><p>No refunds waiting.</p></div>
+      }
+    </section>
+  }
+
+  @if (tab() === 'payments') {
+    <section class="queue">
+      @for (p of heldPayments(); track p.id) {
+        <article class="panel ticket">
+          <div class="t-main">
+            <div class="t-head">
+              <div>
+                <span class="muted num">{{ p.id }} · pay on {{ p.paymentDate | when }}</span>
+                <h2>{{ lk.supplierName(p.supplierId) }}</h2>
+                <p class="ink-2">Invoice <b>{{ p.invoiceNo }}</b> dated {{ p.invoiceDate | when }}, requested by {{ lk.userName(p.requestedBy) }}</p>
+              </div>
+              <div class="rate">
+                <span class="display-num" [class]="'display-num ' + p.evaluation.risk">{{ p.amount | lkr }}</span>
+                <small>on hold</small>
+              </div>
+            </div>
+            @for (r of p.evaluation.reasons; track $index) {
+              <div class="callout" [class.bad]="r.severity === 'high'" [class.warn]="r.severity !== 'high'">
+                <lucide-icon [name]="r.code === 'BANK_CHANGE' ? 'landmark' : 'copy'" [size]="18" />
+                <div>
+                  <b>{{ r.code === 'BANK_CHANGE' ? 'Bank account changed' : r.code === 'POSSIBLE_DUPLICATE' ? 'Looks like an earlier payment' : 'Duplicate of an earlier payment' }}</b>
+                  <p>{{ r.detail }}</p>
+                  @if (matched(p, r); as m) {
+                    <p class="cmp"><span class="num">{{ m.invoiceNo }}</span> · {{ m.amount | lkr }} · {{ m.paymentDate | when }} · <status-chip [status]="m.status" /></p>
+                  }
+                </div>
+              </div>
+            }
+          </div>
+          <div class="t-side">
+            <h3>Decision</h3>
+            @if (p.requestedBy === auth.user()?.id) {
+              <p class="own"><lucide-icon name="ban" [size]="15" />You requested this payment, so another manager must decide.</p>
+            } @else {
+              @if (bankHold(p)) {
+                <p class="own"><lucide-icon name="lock" [size]="15" />It can only be released after the bank change is verified on the Supplier payments page.</p>
+              }
+              <label class="field"><span>Note</span><textarea class="input" rows="2" [(ngModel)]="notes[p.id]" [name]="'n' + p.id" placeholder="Why it is or is not a duplicate"></textarea></label>
+              @if (errors()[p.id]) { <p class="form-error">{{ errors()[p.id] }}</p> }
+              <div class="actions">
+                <button class="btn danger" (click)="decidePayment(p, 'REJECTED')" [disabled]="busy() === p.id"><lucide-icon name="x" [size]="16" />Reject payment</button>
+                <button class="btn ok" (click)="decidePayment(p, 'RELEASED')" [disabled]="busy() === p.id || bankHold(p)"><lucide-icon name="check" [size]="16" />Release</button>
+              </div>
+            }
+          </div>
+        </article>
+      } @empty {
+        <div class="panel empty"><lucide-icon name="shield-check" [size]="28" /><p>No payments on hold.</p></div>
+      }
     </section>
   }
 </div>

@@ -5,6 +5,7 @@ import {
   LucideAngularModule, LayoutDashboard, Truck, Warehouse, Receipt, ShieldCheck, Siren, SlidersHorizontal,
   LogOut, Sun, Moon, TriangleAlert, ShieldAlert, Check, X, Plus, Trash2, Search, ChevronRight, Info,
   CircleCheck, Lock, User, Eye, EyeOff, Clock, Users, Gauge, Menu, Ban,
+  Banknote, FileCheck, Copy, Landmark, Handshake, Undo2, TrendingDown, Package, CircleX, CircleDashed, Phone, CircleMinus, Scale,
 } from 'lucide-angular';
 import { routes } from './app.routes';
 import { authInterceptor } from './core/auth.interceptor';
@@ -19,6 +20,7 @@ export const appConfig: ApplicationConfig = {
         LayoutDashboard, Truck, Warehouse, Receipt, ShieldCheck, Siren, SlidersHorizontal, LogOut, Sun, Moon,
         TriangleAlert, ShieldAlert, Check, X, Plus, Trash2, Search, ChevronRight, Info, CircleCheck, Lock,
         User, Eye, EyeOff, Clock, Users, Gauge, Menu, Ban,
+        Banknote, FileCheck, Copy, Landmark, Handshake, Undo2, TrendingDown, Package, CircleX, CircleDashed, Phone, CircleMinus, Scale,
       })
     ),
   ],

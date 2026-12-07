@@ -1,0 +1,21 @@
+.rates { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.rates li { display: grid; grid-template-columns: 180px minmax(0, 1fr) 150px 170px; gap: 14px; align-items: center; padding: 10px 8px; border-radius: 10px; }
+.rates li.outlier { background: var(--high-soft); }
+.who b { display: block; font-weight: 600; font-size: 13.5px; }
+.who small { color: var(--muted); font-size: 12px; }
+.bar { position: relative; height: 12px; border-radius: 6px; background: var(--line); }
+.bar .fill { position: absolute; inset: 0 auto 0 0; border-radius: 0 4px 4px 0; background: var(--a-sales); }
+.bar .fill.over { background: var(--high); }
+.bar .limit { position: absolute; top: -5px; bottom: -5px; width: 2px; margin-left: -1px; background: var(--ink); border-radius: 1px; }
+.val { text-align: right; line-height: 1.25; }
+.val b { font-size: 15px; font-weight: 650; display: block; }
+.val small { color: var(--muted); font-size: 11.5px; }
+.flags { display: flex; gap: 6px; justify-content: flex-end; }
+
+.check-list { display: grid; gap: 6px; padding: 12px 14px; border-radius: var(--r-md); background: var(--bg-2); border: 1px solid var(--line); }
+.cl { display: flex; gap: 8px; align-items: center; font-size: 13px; }
+.cl.ok lucide-icon { color: var(--ok); }
+.cl.fail { color: var(--high); }
+.max { font-size: 12.5px; padding-top: 6px; border-top: 1px solid var(--line); margin-top: 4px; }
+
+@media (max-width: 900px) { .rates li { grid-template-columns: 1fr 110px; } .rates li .bar { grid-column: 1 / -1; grid-row: 2; } .flags { display: none; } }

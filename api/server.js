@@ -6,6 +6,7 @@ const bcrypt = require('bcryptjs');
 const { db, save, DB_FILE } = require('./db');
 const engine = require('./engine');
 const rules = require('./rules');
+const ext = require('./rules-ext');
 
 const PORT = process.env.PORT || 3000;
 const JWT_SECRET = process.env.JWT_SECRET || 'ffds-dev-secret-change-me';
@@ -65,7 +66,7 @@ app.get('/api/lookups', auth, (req, res) => {
   res.json({
     company: d.meta.company,
     parts: d.parts,
-    suppliers: d.suppliers,
+    suppliers: d.suppliers.map(({ bank, ...sup }) => ({ ...sup, bankVerified: bank?.verified ?? true })),
     branches: d.branches,
     warehouses: d.warehouses,
     users: d.users.map(publicUser),
@@ -88,7 +89,8 @@ app.post('/api/purchases', auth, allow('admin', 'procurement', 'manager'), (req,
   if (err) return bad(res, 400, err);
   if (Number(req.body.qty) <= 0 || Number(req.body.unitPrice) <= 0) return bad(res, 400, 'Quantity and unit price must be above zero.');
   const data = db();
-  const result = engine.addPurchase(data, { ...req.body, branchId: req.user.branchId, buyerId: req.user.id }, now());
+  const approvedBy = ['admin', 'manager'].includes(req.user.role) ? req.user.id : null;
+  const result = engine.addPurchase(data, { ...req.body, branchId: req.user.branchId, buyerId: req.user.id, approvedBy }, now());
   engine.audit(data, req.user.id, 'PURCHASE_CREATED', `${result.record.id} · risk ${result.record.evaluation.risk}`);
   save();
   res.status(201).json(result);
@@ -183,6 +185,273 @@ app.post('/api/invoices/:id/decision', auth, allow('admin', 'manager'), (req, re
 
 app.get('/api/sales/patterns', auth, allow('admin', 'manager'), (req, res) => res.json(rules.salesPatterns(db())));
 
+
+/* ------------------ Scenario 4: three-way matching ------------------ */
+function poStatus(d, p) {
+  const received = d.receipts.filter((r) => r.purchaseId === p.id).reduce((a, r) => a + r.receivedQty, 0);
+  const invs = d.supplierInvoices.filter((i) => i.purchaseId === p.id);
+  const invoiced = invs.filter((i) => i.status !== 'REJECTED').reduce((a, i) => a + i.invoicedQty, 0);
+  return { ...p, receivedQty: received, invoicedQty: invoiced, invoices: invs.map((i) => i.id), blocked: invs.some((i) => i.status === 'BLOCKED') };
+}
+
+app.get('/api/three-way', auth, allow('admin', 'manager', 'accounts', 'storekeeper', 'procurement'), (req, res) => {
+  const d = db();
+  res.json({
+    orders: d.purchases.filter((p) => p.date >= '2026-11-20' || d.receipts.some((r) => r.purchaseId === p.id)).map((p) => poStatus(d, p))
+      .sort((a, b) => b.date.localeCompare(a.date)),
+    invoices: [...d.supplierInvoices].sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+    receipts: [...d.receipts].sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+  });
+});
+
+app.post('/api/receipts', auth, allow('admin', 'manager', 'storekeeper'), (req, res) => {
+  const err = required(req.body, ['purchaseId', 'date', 'receivedQty']);
+  if (err) return bad(res, 400, err);
+  const d = db();
+  const po = d.purchases.find((p) => p.id === req.body.purchaseId);
+  if (!po) return bad(res, 404, 'Purchase order not found.');
+  if (!(Number(req.body.receivedQty) > 0)) return bad(res, 400, 'Received quantity must be above zero.');
+  const result = engine.addReceipt(d, { ...req.body, receivedBy: req.user.id }, now());
+  engine.audit(d, req.user.id, 'GOODS_RECEIVED', `${result.record.id} · ${po.id} · ${result.record.receivedQty} units`);
+  save();
+  res.status(201).json(result);
+});
+
+app.post('/api/supplier-invoices/preview', auth, (req, res) => {
+  const b = req.body;
+  res.json(ext.evaluateSupplierInvoice(db(), { id: '_', purchaseId: b.purchaseId, supplierId: b.supplierId || db().purchases.find((p) => p.id === b.purchaseId)?.supplierId, invoicedQty: Number(b.invoicedQty) || 0, unitPrice: Number(b.unitPrice) || 0 }));
+});
+
+app.post('/api/supplier-invoices', auth, allow('admin', 'manager', 'accounts'), (req, res) => {
+  const err = required(req.body, ['purchaseId', 'invoiceNo', 'invoiceDate', 'invoicedQty', 'unitPrice']);
+  if (err) return bad(res, 400, err);
+  if (!(Number(req.body.invoicedQty) > 0) || !(Number(req.body.unitPrice) > 0)) return bad(res, 400, 'Quantity and price must be above zero.');
+  const d = db();
+  const result = engine.addSupplierInvoice(d, { ...req.body, enteredBy: req.user.id }, now());
+  engine.audit(d, req.user.id, result.record.status === 'BLOCKED' ? 'SUPPLIER_INVOICE_BLOCKED' : 'SUPPLIER_INVOICE_MATCHED', `${result.record.invoiceNo} · Rs. ${result.record.amount}`);
+  save();
+  res.status(201).json(result);
+});
+
+/* ------------- Scenarios 5 + 9: supplier payments, bank changes ------------- */
+const maskAcc = (a) => (a ? '•••• ' + String(a).replace(/\s/g, '').slice(-4) : '');
+function supplierView(sup, user) {
+  const full = ['admin', 'accounts'].includes(user.role);
+  const b = sup.bank || {};
+  return {
+    ...sup,
+    bank: {
+      ...b,
+      accountNo: full ? b.accountNo : maskAcc(b.accountNo),
+      previous: b.previous ? { ...b.previous, accountNo: full ? b.previous.accountNo : maskAcc(b.previous.accountNo) } : null,
+    },
+  };
+}
+
+app.get('/api/suppliers', auth, allow('admin', 'manager', 'accounts', 'procurement'), (req, res) => {
+  res.json(db().suppliers.map((s) => supplierView(s, req.user)));
+});
+
+app.put('/api/suppliers/:id/bank', auth, allow('admin', 'accounts', 'procurement'), (req, res) => {
+  const err = required(req.body, ['bankName', 'accountNo']);
+  if (err) return bad(res, 400, err);
+  const d = db();
+  if (!d.suppliers.find((s) => s.id === req.params.id)) return bad(res, 404, 'Supplier not found.');
+  const result = engine.changeBank(d, req.params.id, req.body, req.user.id, now());
+  engine.audit(d, req.user.id, 'BANK_ACCOUNT_CHANGED', `${result.record.name} · request by ${req.body.requestChannel || 'email'}`);
+  save();
+  res.json({ supplier: supplierView(result.record, req.user), alerts: result.alerts });
+});
+
+const VERIFY_METHODS = ['Phone call to the registered number', 'Visit to the registered office', 'Letter to the registered address'];
+app.post('/api/suppliers/:id/bank/verify', auth, allow('admin', 'manager'), (req, res) => {
+  const d = db();
+  const sup = d.suppliers.find((s) => s.id === req.params.id);
+  if (!sup) return bad(res, 404, 'Supplier not found.');
+  if (sup.bank?.verified) return bad(res, 409, 'This bank account is already verified.');
+  if (sup.bank?.changedBy === req.user.id) return bad(res, 403, 'You made this change, so someone else must verify it.');
+  if (!VERIFY_METHODS.includes(req.body.method))
+    return bad(res, 400, 'Verify through a previously established contact: the registered phone number, office or address. Replying to the request email does not count.');
+  if (!req.body.confirmed) return bad(res, 400, 'Confirm that the supplier confirmed the new account details.');
+  const result = engine.verifyBank(d, sup.id, req.body, req.user.id, now());
+  engine.audit(d, req.user.id, 'BANK_ACCOUNT_VERIFIED', `${sup.name} · ${req.body.method}`);
+  save();
+  res.json({ supplier: supplierView(result.record, req.user), released: result.released });
+});
+
+app.get('/api/payments', auth, allow('admin', 'manager', 'accounts'), (req, res) => {
+  res.json([...db().payments].sort((a, b) => b.paymentDate.localeCompare(a.paymentDate) || b.id.localeCompare(a.id)));
+});
+
+app.post('/api/payments/preview', auth, (req, res) => {
+  const b = req.body;
+  res.json(ext.evaluatePayment(db(), { id: '_', supplierId: b.supplierId, invoiceNo: b.invoiceNo || '', amount: Number(b.amount) || 0, paymentDate: b.paymentDate || now().slice(0, 10) }));
+});
+
+app.post('/api/payments', auth, allow('admin', 'manager', 'accounts'), (req, res) => {
+  const err = required(req.body, ['supplierId', 'invoiceNo', 'invoiceDate', 'amount', 'paymentDate']);
+  if (err) return bad(res, 400, err);
+  if (!(Number(req.body.amount) > 0)) return bad(res, 400, 'Amount must be above zero.');
+  const d = db();
+  const { status, ...body } = req.body;
+  const result = engine.addPayment(d, { ...body, requestedBy: req.user.id }, now());
+  engine.audit(d, req.user.id, result.record.status === 'HELD' ? 'PAYMENT_HELD' : 'PAYMENT_CLEARED', `${result.record.id} · ${result.record.invoiceNo} · Rs. ${result.record.amount}`);
+  save();
+  res.status(201).json(result);
+});
+
+app.post('/api/payments/:id/decision', auth, allow('admin', 'manager'), (req, res) => {
+  const d = db();
+  const p = d.payments.find((x) => x.id === req.params.id);
+  if (!p) return bad(res, 404, 'Payment not found.');
+  if (p.status !== 'HELD') return bad(res, 409, 'This payment is not on hold.');
+  if (p.requestedBy === req.user.id) return bad(res, 403, 'You requested this payment, so someone else must decide.');
+  const decision = req.body.decision === 'RELEASED' ? 'RELEASED' : 'REJECTED';
+  if (decision === 'RELEASED' && p.evaluation.reasons.some((r) => r.code === 'BANK_CHANGE'))
+    return bad(res, 409, 'Verify the supplier bank account first. A payment held for a bank change cannot be released before that.');
+  if (!req.body.note) return bad(res, 400, decision === 'RELEASED' ? 'Explain why this is not a duplicate.' : 'Add a reason.');
+  p.status = decision;
+  p.decision = { by: req.user.id, at: now(), decision, note: req.body.note };
+  d.alerts
+    .filter((a) => a.refType === 'payment' && a.refId === p.id && ['OPEN', 'INVESTIGATING'].includes(a.status))
+    .forEach((a) => {
+      a.status = 'RESOLVED';
+      a.updatedAt = now();
+      a.notes.push({ at: now(), by: req.user.id, text: `Payment ${decision.toLowerCase()} by ${req.user.name}: ${req.body.note}` });
+    });
+  engine.audit(d, req.user.id, `PAYMENT_${decision}`, `${p.id} · ${p.invoiceNo}`);
+  save();
+  res.json(p);
+});
+
+/* ------------------- Scenario 6: cash reconciliation ------------------- */
+app.get('/api/cash-ups', auth, allow('admin', 'manager', 'cashier'), (req, res) => {
+  let list = db().cashUps;
+  if (req.user.role === 'cashier') list = list.filter((c) => c.cashierId === req.user.id);
+  res.json([...list].sort((a, b) => b.date.localeCompare(a.date) || a.branchId.localeCompare(b.branchId)));
+});
+
+app.post('/api/cash-ups', auth, allow('admin', 'manager', 'cashier'), (req, res) => {
+  const err = required(req.body, ['date', 'recordedSales', 'deposited']);
+  if (err) return bad(res, 400, err);
+  const nums = ['openingFloat', 'recordedSales', 'creditSales', 'cardPayments', 'qrPayments', 'cashExpenses', 'cashRefunds', 'cashHeldOnSite', 'deposited'];
+  if (nums.some((k) => req.body[k] !== undefined && (Number(req.body[k]) < 0 || !Number.isFinite(Number(req.body[k])))))
+    return bad(res, 400, 'Amounts must be zero or more.');
+  const d = db();
+  const cashierId = req.user.role === 'cashier' ? req.user.id : req.body.cashierId;
+  const cashier = d.users.find((u) => u.id === cashierId && u.role === 'cashier');
+  if (!cashier) return bad(res, 400, 'Choose the cashier.');
+  if (d.cashUps.some((c) => c.cashierId === cashierId && c.date === req.body.date))
+    return bad(res, 409, `${cashier.name} already has a cash-up for ${req.body.date}.`);
+  const result = engine.addCashUp(d, { ...req.body, cashierId, branchId: cashier.branchId }, now());
+  engine.audit(d, req.user.id, 'CASH_UP', `${result.record.id} · variance Rs. ${result.record.evaluation.variance}`);
+  save();
+  res.status(201).json(result);
+});
+
+/* ----------------- Scenario 7: returns + refunds ----------------- */
+app.get('/api/stock-returns', auth, (req, res) => res.json([...db().stockReturns].reverse()));
+
+app.post('/api/stock-returns', auth, allow('admin', 'manager', 'storekeeper'), (req, res) => {
+  const err = required(req.body, ['date', 'invoiceNumber', 'partId', 'qty']);
+  if (err) return bad(res, 400, err);
+  if (!(Number(req.body.qty) > 0)) return bad(res, 400, 'Quantity must be above zero.');
+  const d = db();
+  const result = engine.addStockReturn(d, { ...req.body, receivedBy: req.user.id }, now());
+  engine.audit(d, req.user.id, 'CUSTOMER_RETURN_RECEIVED', `${result.record.id} · ${result.record.invoiceNumber}`);
+  save();
+  res.status(201).json(result);
+});
+
+app.get('/api/refunds', auth, allow('admin', 'manager', 'sales', 'cashier'), (req, res) => {
+  let list = db().refunds;
+  if (['sales', 'cashier'].includes(req.user.role)) list = list.filter((r) => r.processedBy === req.user.id);
+  res.json([...list].sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id)));
+});
+
+app.post('/api/refunds/preview', auth, (req, res) => {
+  const b = req.body;
+  res.json(ext.evaluateRefund(db(), { id: '_', invoiceNumber: b.invoiceNumber || '', customer: b.customer || '', partId: b.partId, qty: Number(b.qty) || 0, amount: Number(b.amount) || 0, returnNoteNo: b.returnNoteNo || '', processedBy: req.user.id }));
+});
+
+app.post('/api/refunds', auth, allow('admin', 'manager', 'sales', 'cashier'), (req, res) => {
+  const err = required(req.body, ['date', 'invoiceNumber', 'customer', 'partId', 'qty', 'amount']);
+  if (err) return bad(res, 400, err);
+  if (!(Number(req.body.qty) > 0) || !(Number(req.body.amount) > 0)) return bad(res, 400, 'Quantity and amount must be above zero.');
+  const d = db();
+  const { approval, ...body } = req.body;
+  const result = engine.addRefund(d, { ...body, processedBy: req.user.id }, now());
+  engine.audit(d, req.user.id, 'REFUND_REQUESTED', `${result.record.id} · Rs. ${result.record.amount} · ${result.record.evaluation.failed.length} failed checks`);
+  save();
+  res.status(201).json(result);
+});
+
+app.post('/api/refunds/:id/decision', auth, allow('admin', 'manager'), (req, res) => {
+  const d = db();
+  const r = d.refunds.find((x) => x.id === req.params.id);
+  if (!r) return bad(res, 404, 'Refund not found.');
+  if (r.status !== 'PENDING_APPROVAL') return bad(res, 409, 'This refund is not waiting for approval.');
+  if (r.processedBy === req.user.id) return bad(res, 403, 'You processed this refund, so someone else must approve it.');
+  const decision = req.body.decision === 'APPROVED' ? 'APPROVED' : 'REJECTED';
+  if (decision === 'REJECTED' && !req.body.note) return bad(res, 400, 'Add a reason for rejecting the refund.');
+  const serious = r.evaluation.failed.filter((k) => !['amountCorrect', 'independentApproval'].includes(k));
+  if (decision === 'APPROVED' && serious.length && !req.body.override)
+    return bad(res, 409, 'This refund fails key checks. Confirm you have reviewed them to approve anyway.');
+  r.status = decision;
+  r.approval = { by: req.user.id, at: now(), decision, note: req.body.note || '' };
+  r.evaluation = ext.evaluateRefund(d, r);
+  d.alerts
+    .filter((a) => a.key === `REFUND:${r.id}` && a.status === 'OPEN')
+    .forEach((a) => {
+      a.status = decision === 'REJECTED' ? 'RESOLVED' : 'INVESTIGATING';
+      a.updatedAt = now();
+      a.notes.push({ at: now(), by: req.user.id, text: `Refund ${decision.toLowerCase()} by ${req.user.name}. ${req.body.note || ''}`.trim() });
+    });
+  engine.audit(d, req.user.id, `REFUND_${decision}`, `${r.id} · Rs. ${r.amount}`);
+  save();
+  res.json(r);
+});
+
+app.get('/api/refunds/patterns', auth, allow('admin', 'manager'), (req, res) => res.json(ext.refundPatterns(db())));
+
+/* ----------------------- Scenario 8: margins ----------------------- */
+app.get('/api/margins', auth, allow('admin', 'manager'), (req, res) => {
+  const d = db();
+  const lines = [];
+  d.invoices.filter((i) => i.status !== 'REJECTED').forEach((inv) =>
+    (inv.evaluation.lines || []).forEach((l) =>
+      lines.push({ ...l, invoiceId: inv.id, number: inv.number, date: inv.date, customer: inv.customer, salespersonId: inv.salespersonId,
+        qty: inv.items.find((it) => it.partId === l.partId)?.qty, unitPrice: inv.items.find((it) => it.partId === l.partId)?.unitPrice,
+        exception: inv.priceException })
+    )
+  );
+  lines.sort((a, b) => a.marginPct - b.marginPct);
+  res.json({ lines, minimums: d.settings.margin });
+});
+
+/* ------------------- Scenario 10: collusion ------------------- */
+app.get('/api/collusion', auth, allow('admin', 'manager'), (req, res) => {
+  const d = db();
+  res.json({ buyers: ext.collusionAnalysis(d), quotations: [...d.quotations].sort((a, b) => b.date.localeCompare(a.date)) });
+});
+
+app.post('/api/quotations', auth, allow('admin', 'manager', 'procurement'), (req, res) => {
+  const b = req.body;
+  if (!b.partId || !b.date || !(Number(b.qty) > 0)) return bad(res, 400, 'Choose a part, a date and a quantity.');
+  if (!Array.isArray(b.quotes) || b.quotes.filter((q) => q.supplierId && Number(q.unitPrice) > 0).length < 2)
+    return bad(res, 400, 'Enter at least two supplier quotes.');
+  if (!b.quotes.some((q) => q.supplierId === b.selectedSupplierId)) return bad(res, 400, 'Choose which quote was selected.');
+  const quotes = b.quotes.filter((q) => q.supplierId && Number(q.unitPrice) > 0);
+  const cheapest = Math.min(...quotes.map((q) => Number(q.unitPrice)));
+  const chosen = Number(quotes.find((q) => q.supplierId === b.selectedSupplierId).unitPrice);
+  if (chosen > cheapest && !String(b.reason || '').trim()) return bad(res, 400, 'Explain why a more expensive quote was selected.');
+  const d = db();
+  const result = engine.addQuotation(d, { ...b, quotes, buyerId: req.user.role === 'procurement' ? req.user.id : b.buyerId || req.user.id }, now());
+  engine.audit(d, req.user.id, 'QUOTATION_RECORDED', `${result.record.id}`);
+  save();
+  res.status(201).json(result);
+});
+
 /* ------------------------------ alerts ------------------------------ */
 app.get('/api/alerts', auth, allow('admin', 'manager'), (req, res) => {
   res.json([...db().alerts].sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
@@ -203,32 +472,36 @@ app.patch('/api/alerts/:id', auth, allow('admin', 'manager'), (req, res) => {
 });
 
 /* ----------------------------- dashboard ---------------------------- */
+const AREAS = {
+  PURCHASING: ['PROCUREMENT', 'THREE_WAY', 'DUPLICATE_PAYMENT', 'BANK_CHANGE', 'COLLUSION'],
+  INVENTORY: ['INVENTORY'],
+  SALES: ['DISCOUNT', 'REFUND', 'MARGIN'],
+  CASH: ['CASH'],
+};
+const SCENARIOS = Object.values(AREAS).flat();
+
 app.get('/api/dashboard', auth, allow('admin', 'manager'), (req, res) => {
   const d = db();
   const active = d.alerts.filter((a) => ['OPEN', 'INVESTIGATING'].includes(a.status));
   const weight = { high: 26, medium: 12, low: 4 };
-  const scenario = (key) => {
-    const list = active.filter((a) => a.scenario === key);
-    return {
-      openAlerts: list.length,
-      exposure: list.reduce((s, a) => s + (a.amountAtRisk || 0), 0),
-      riskIndex: Math.min(100, list.reduce((s, a) => s + weight[a.severity], 0)),
-    };
-  };
+  const summarise = (list) => ({
+    openAlerts: list.length,
+    highAlerts: list.filter((a) => a.severity === 'high').length,
+    exposure: list.reduce((s, a) => s + (a.amountAtRisk || 0), 0),
+    riskIndex: Math.min(100, list.reduce((s, a) => s + weight[a.severity], 0)),
+  });
+  const scenarios = Object.fromEntries(SCENARIOS.map((k) => [k, summarise(active.filter((a) => a.scenario === k))]));
+  const areas = Object.fromEntries(Object.entries(AREAS).map(([k, list]) => [k, summarise(active.filter((a) => list.includes(a.scenario)))]));
 
-  // Last 10 weeks of detected loss/exposure, by scenario.
   const end = new Date('2026-12-07T23:59:59Z') < new Date() ? new Date() : new Date('2026-12-07T23:59:59Z');
   const weeks = [];
   for (let i = 9; i >= 0; i--) {
     const to = new Date(end.getTime() - i * 7 * 864e5);
     const from = new Date(to.getTime() - 7 * 864e5);
     const inWeek = d.alerts.filter((a) => new Date(a.createdAt) > from && new Date(a.createdAt) <= to);
-    weeks.push({
-      weekEnding: to.toISOString().slice(0, 10),
-      PROCUREMENT: inWeek.filter((a) => a.scenario === 'PROCUREMENT').reduce((s, a) => s + a.amountAtRisk, 0),
-      INVENTORY: inWeek.filter((a) => a.scenario === 'INVENTORY').reduce((s, a) => s + a.amountAtRisk, 0),
-      DISCOUNT: inWeek.filter((a) => a.scenario === 'DISCOUNT').reduce((s, a) => s + a.amountAtRisk, 0),
-    });
+    const row = { weekEnding: to.toISOString().slice(0, 10) };
+    for (const [k, list] of Object.entries(AREAS)) row[k] = inWeek.filter((a) => list.includes(a.scenario)).reduce((s, a) => s + a.amountAtRisk, 0);
+    weeks.push(row);
   }
 
   res.json({
@@ -236,18 +509,20 @@ app.get('/api/dashboard', auth, allow('admin', 'manager'), (req, res) => {
       exposure: active.reduce((s, a) => s + (a.amountAtRisk || 0), 0),
       openAlerts: active.length,
       highAlerts: active.filter((a) => a.severity === 'high').length,
-      pendingApprovals: d.invoices.filter((i) => i.status === 'PENDING_APPROVAL').length,
-      purchasesReviewed: d.purchases.length,
-      stockCounts: d.stockCounts.length,
-      invoices: d.invoices.length,
+      pendingApprovals:
+        d.invoices.filter((i) => i.status === 'PENDING_APPROVAL').length +
+        d.refunds.filter((r) => r.status === 'PENDING_APPROVAL').length +
+        d.payments.filter((p) => p.status === 'HELD').length,
+      recordsChecked: d.purchases.length + d.stockCounts.length + d.invoices.length + d.supplierInvoices.length + d.payments.length + d.cashUps.length + d.refunds.length,
     },
-    scenarios: { PROCUREMENT: scenario('PROCUREMENT'), INVENTORY: scenario('INVENTORY'), DISCOUNT: scenario('DISCOUNT') },
+    areas,
+    scenarios,
     trend: weeks,
-    recentAlerts: [...active].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 6),
+    recentAlerts: [...active].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 7),
     peopleAtRisk: d.users
       .map((u) => {
         const mine = active.filter((a) => a.subjectUserId === u.id);
-        return { id: u.id, name: u.name, title: u.title, alerts: mine.length, exposure: mine.reduce((s, a) => s + a.amountAtRisk, 0) };
+        return { id: u.id, name: u.name, title: u.title, alerts: mine.length, exposure: mine.reduce((s, a) => s + a.amountAtRisk, 0), scenarios: [...new Set(mine.map((a) => a.scenario))] };
       })
       .filter((x) => x.alerts)
       .sort((a, b) => b.exposure - a.exposure),

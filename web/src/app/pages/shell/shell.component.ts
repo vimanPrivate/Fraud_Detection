@@ -33,10 +33,20 @@ export class ShellComponent {
       { path: '/alerts', label: 'Alerts', icon: 'siren', roles: ['admin', 'manager'], badge: () => this.counts.openAlerts(), tone: 'high' },
       { path: '/approvals', label: 'Approvals', icon: 'shield-check', roles: ['admin', 'manager'], badge: () => this.counts.pendingApprovals(), tone: 'medium' },
     ] },
-    { group: 'Fraud scenarios', items: [
+    { group: 'Purchasing and payables', items: [
       { path: '/procurement', label: 'Supplier pricing', icon: 'truck', roles: ['admin', 'manager', 'procurement'] },
-      { path: '/inventory', label: 'Inventory loss', icon: 'warehouse', roles: ['admin', 'manager', 'storekeeper'] },
+      { path: '/three-way-match', label: 'Three-way match', icon: 'file-check', roles: ['admin', 'manager', 'accounts', 'storekeeper', 'procurement'] },
+      { path: '/supplier-payments', label: 'Supplier payments', icon: 'landmark', roles: ['admin', 'manager', 'accounts'] },
+      { path: '/supplier-concentration', label: 'Supplier concentration', icon: 'handshake', roles: ['admin', 'manager'] },
+    ] },
+    { group: 'Inventory', items: [
+      { path: '/inventory', label: 'Stock and returns', icon: 'warehouse', roles: ['admin', 'manager', 'storekeeper'] },
+    ] },
+    { group: 'Sales and cash', items: [
       { path: '/sales', label: 'Sales discounts', icon: 'receipt', roles: ['admin', 'manager', 'sales'] },
+      { path: '/margins', label: 'Margins', icon: 'trending-down', roles: ['admin', 'manager'] },
+      { path: '/refunds', label: 'Refunds', icon: 'undo-2', roles: ['admin', 'manager', 'sales', 'cashier'] },
+      { path: '/cash', label: 'Cash reconciliation', icon: 'banknote', roles: ['admin', 'manager', 'cashier'] },
     ] },
     { group: 'Configure', items: [
       { path: '/settings', label: 'Detection rules', icon: 'sliders-horizontal', roles: ['admin', 'manager'] },

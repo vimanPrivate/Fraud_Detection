@@ -30,7 +30,10 @@ export class LoginComponent {
     { u: 'manager', p: 'Manager@123', who: 'Branch manager', sees: 'Approves held discounts' },
     { u: 'buyer', p: 'Buyer@123', who: 'Procurement officer', sees: 'Records purchases' },
     { u: 'store', p: 'Store@123', who: 'Warehouse keeper', sees: 'Records stock counts' },
+    { u: 'accounts', p: 'Accounts@123', who: 'Accounts payable', sees: 'Supplier invoices, payments' },
+    { u: 'cash.galle', p: 'Cash@123', who: 'Cashier, Galle', sees: 'Closes the day' },
     { u: 'sales.c', p: 'Sales@123', who: 'Employee C, sales', sees: 'Raises invoices' },
+    { u: 'sales.d', p: 'Sales@123', who: 'Employee D, sales', sees: 'Invoices and refunds' },
   ];
 
   fill(d: { u: string; p: string }) {

@@ -1,0 +1,4 @@
+.quote-rows { display: grid; gap: 8px; }
+.qr { display: grid; grid-template-columns: 52px minmax(0, 1.6fr) minmax(0, 1fr); gap: 8px; align-items: center; }
+.qr.head span { font-size: 12.5px; font-weight: 550; color: var(--ink-2); }
+.qr input[type='radio'] { width: 18px; height: 18px; justify-self: center; accent-color: var(--accent); }

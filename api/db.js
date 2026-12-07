@@ -13,6 +13,8 @@ function load() {
     throw new Error(`Database file not found at ${DB_FILE}. Run "npm run seed" first.`);
   }
   state = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
+  // Older databases: make sure every collection exists.
+  for (const k of ['receipts', 'supplierInvoices', 'payments', 'quotations', 'stockReturns', 'refunds', 'cashUps']) state[k] ??= [];
   return state;
 }
 

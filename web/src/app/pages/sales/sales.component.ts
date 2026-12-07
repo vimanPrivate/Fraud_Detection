@@ -1,5 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { DecimalPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
@@ -14,7 +15,7 @@ interface Line { partId: string; qty: number; unitPrice: number; }
 
 @Component({
   selector: 'app-sales',
-  imports: [FormsModule, RouterLink, ...UI],
+  imports: [FormsModule, RouterLink, DecimalPipe, ...UI],
   templateUrl: './sales.component.html',
   styleUrl: './sales.component.scss',
 })
@@ -45,6 +46,8 @@ export class SalesComponent {
     salespersonId: '',
     discount: 0,
     discountReason: '',
+    exceptionType: '' as '' | 'CLEARANCE' | 'PROMOTION',
+    exceptionRef: '',
   };
   lines = signal<Line[]>([{ partId: '', qty: 1, unitPrice: 0 }]);
   discount = signal(0);
@@ -75,7 +78,20 @@ export class SalesComponent {
     const r = this.rules();
     const needsApproval = rate > r.approvalLimitPct;
     const risk: Risk = rate > r.highDiscountPct ? 'high' : needsApproval ? 'medium' : 'ok';
-    return { gross, discount, net: gross - discount, rate: Math.round(rate * 10) / 10, needsApproval, risk, limitAmount: (gross * r.approvalLimitPct) / 100 };
+    // Margin check (scenario 8): each line after its share of the discount, against the category minimum.
+    const share = gross ? (gross - discount) / gross : 1;
+    const mins = this.lk.settings()!.margin;
+    const lowLines = this.lines()
+      .filter((l) => l.partId && l.qty > 0 && l.unitPrice > 0)
+      .map((l) => {
+        const part = this.lk.part(l.partId)!;
+        const revenue = l.qty * l.unitPrice * share;
+        const profit = revenue - l.qty * part.normalPrice;
+        const margin = revenue ? (profit / revenue) * 100 : 0;
+        return { name: part.name, profit: Math.round(profit), margin: Math.round(margin * 10) / 10, min: mins[part.category] ?? mins['default'] };
+      })
+      .filter((x) => x.margin < x.min);
+    return { gross, discount, net: gross - discount, rate: Math.round(rate * 10) / 10, needsApproval, risk, limitAmount: (gross * r.approvalLimitPct) / 100, lowLines };
   });
 
   maxRate = computed(() => Math.max(40, ...this.employees().map((e) => e.maxRate)));
@@ -115,16 +131,21 @@ export class SalesComponent {
     if (p.discount < 0 || p.discount > p.gross) return this.formError.set('Discount must be between zero and the invoice value.');
     if (p.needsApproval && !this.form.discountReason.trim()) return this.formError.set('Give a reason for a discount above the limit. The approving manager will see it.');
     if (!this.isSales && !this.form.salespersonId) return this.formError.set('Choose the salesperson.');
+    if (this.form.exceptionType && !this.form.exceptionRef.trim()) return this.formError.set('Enter the approval reference for the clearance sale or promotion.');
 
     this.saving.set(true);
-    this.api.createInvoice({ ...this.form, discount: p.discount, items } as Partial<Invoice>).subscribe({
+    const { exceptionType, exceptionRef, ...rest } = this.form;
+    const priceException = exceptionType ? { type: exceptionType, reference: exceptionRef } : null;
+    this.api.createInvoice({ ...rest, discount: p.discount, items, priceException } as Partial<Invoice>).subscribe({
       next: ({ record }) => {
         this.saving.set(false);
         this.showForm.set(false);
         if (record.status === 'PENDING_APPROVAL')
           this.toast.show('medium', `${record.number} held for approval`, `${record.evaluation.discountRate}% is above the ${this.rules().approvalLimitPct}% limit. A manager must approve it before it can be completed.`, 7000);
+        else if (record.evaluation.belowMargin && !record.priceException)
+          this.toast.show('medium', `${record.number} completed, margin flagged`, 'One or more lines are below the minimum margin. The finance team has been alerted.', 7000);
         else this.toast.show('ok', `${record.number} completed`, `Discount ${record.evaluation.discountRate}% is within policy.`);
-        this.form = { ...this.form, customer: '', discount: 0, discountReason: '' };
+        this.form = { ...this.form, customer: '', discount: 0, discountReason: '', exceptionType: '', exceptionRef: '' };
         this.discount.set(0);
         this.lines.set([{ partId: '', qty: 1, unitPrice: 0 }]);
         this.load();

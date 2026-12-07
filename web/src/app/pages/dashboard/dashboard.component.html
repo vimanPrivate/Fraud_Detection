@@ -2,7 +2,7 @@
   <header class="page-head">
     <div>
       <h1>Overview</h1>
-      <p>Open findings across supplier pricing, inventory and sales discounts. Figures update as soon as a purchase, stock count or invoice is entered.</p>
+      <p>Open findings across all ten fraud scenarios, grouped by where the money moves. Figures update as soon as a record is entered.</p>
     </div>
     <a class="btn" routerLink="/alerts"><lucide-icon name="siren" [size]="16" />Review alerts</a>
   </header>
@@ -15,15 +15,15 @@
         <span class="muted">Money at risk in open alerts</span>
         <strong class="display-num">{{ d.totals.exposure | lkr }}</strong>
         <div class="bar" aria-hidden="true">
-          @for (s of scenarios; track s.key) {
-            @if (d.scenarios[s.key].exposure > 0) {
-              <i [style.flex-grow]="share(s.key)" [style.background]="'var(--s-' + s.key.toLowerCase() + ')'"></i>
+          @for (a of areas; track a.key) {
+            @if (d.areas[a.key].exposure > 0) {
+              <i [style.flex-grow]="share(a.key)" [style.background]="color(a.key)"></i>
             }
           }
         </div>
         <ul class="bar-legend">
-          @for (s of scenarios; track s.key) {
-            <li><i [style.background]="'var(--s-' + s.key.toLowerCase() + ')'"></i>{{ label(s.key) }} <b>{{ d.scenarios[s.key].exposure | lkr: true }}</b></li>
+          @for (a of areas; track a.key) {
+            <li><i [style.background]="color(a.key)"></i>{{ a.label }} <b>{{ d.areas[a.key].exposure | lkr: true }}</b></li>
           }
         </ul>
       </div>
@@ -31,30 +31,45 @@
         <div><dt>Open alerts</dt><dd class="display-num">{{ d.totals.openAlerts }}</dd></div>
         <div><dt>High risk</dt><dd class="display-num high">{{ d.totals.highAlerts }}</dd></div>
         <div>
-          <dt>Invoices held</dt>
+          <dt>Waiting for approval</dt>
           <dd class="display-num medium">{{ d.totals.pendingApprovals }}</dd>
           @if (d.totals.pendingApprovals) { <a routerLink="/approvals">Approve or reject</a> }
         </div>
-        <div><dt>Records checked</dt><dd class="display-num">{{ d.totals.purchasesReviewed + d.totals.stockCounts + d.totals.invoices }}</dd></div>
+        <div><dt>Records checked</dt><dd class="display-num">{{ d.totals.recordsChecked }}</dd></div>
       </dl>
     </section>
 
     <section class="gauges">
-      @for (s of scenarios; track s.key) {
-        <a class="gauge-card panel" [routerLink]="s.path">
+      @for (a of areas; track a.key) {
+        <div class="gauge-card panel">
           <div class="g-head">
-            <span class="g-icon" [style.color]="'var(--s-' + s.key.toLowerCase() + ')'"><lucide-icon [name]="s.icon" [size]="18" /></span>
+            <span class="g-icon" [style.color]="color(a.key)"><lucide-icon [name]="a.icon" [size]="18" /></span>
             <div>
-              <h2>{{ label(s.key) }}</h2>
-              <p>{{ s.rule }}</p>
+              <h2>{{ a.label }}</h2>
+              <p>{{ a.text }}</p>
             </div>
           </div>
-          <risk-gauge [value]="d.scenarios[s.key].riskIndex" [label]="label(s.key)" />
+          <risk-gauge [value]="d.areas[a.key].riskIndex" [label]="a.label" />
+          <ul class="g-list">
+            @for (s of a.scenarios; track s) {
+              <li>
+                <a [routerLink]="path(s)">
+                  <span class="no num">{{ no(s) }}</span>
+                  <span class="name">{{ label(s) }}</span>
+                  @if (d.scenarios[s].openAlerts) {
+                    <span class="cnt" [class.high]="d.scenarios[s].highAlerts">{{ d.scenarios[s].openAlerts }}</span>
+                  } @else {
+                    <span class="cnt ok"><lucide-icon name="check" [size]="12" [strokeWidth]="3" /></span>
+                  }
+                </a>
+              </li>
+            }
+          </ul>
           <div class="g-foot">
-            <span><b class="num">{{ d.scenarios[s.key].openAlerts }}</b> open {{ d.scenarios[s.key].openAlerts === 1 ? 'alert' : 'alerts' }}</span>
-            <span><b class="num">{{ d.scenarios[s.key].exposure | lkr }}</b> at risk</span>
+            <span><b class="num">{{ d.areas[a.key].openAlerts }}</b> open</span>
+            <span><b class="num">{{ d.areas[a.key].exposure | lkr }}</b> at risk</span>
           </div>
-        </a>
+        </div>
       }
     </section>
 
@@ -80,11 +95,11 @@
         <ul class="feed">
           @for (a of d.recentAlerts; track a.id) {
             <li>
-              <a [routerLink]="link(a.refType)">
+              <a [routerLink]="path(a.scenario)">
                 <span class="sev" [class]="'sev ' + a.severity"></span>
                 <div>
                   <b>{{ a.title }}</b>
-                  <small>{{ label(a.scenario) }} · {{ a.createdAt | when }}</small>
+                  <small>{{ no(a.scenario) }}. {{ label(a.scenario) }}, {{ a.createdAt | when }}</small>
                 </div>
                 @if (a.amountAtRisk) { <span class="amt num">{{ a.amountAtRisk | lkr: true }}</span> }
               </a>
@@ -106,12 +121,13 @@
         </div>
         <div class="panel-body table-wrap">
           <table class="data">
-            <thead><tr><th>Employee</th><th>Role</th><th class="r">Open alerts</th><th class="r">Amount at risk</th></tr></thead>
+            <thead><tr><th>Employee</th><th>Role</th><th>Scenarios</th><th class="r">Open alerts</th><th class="r">Amount at risk</th></tr></thead>
             <tbody>
               @for (p of d.peopleAtRisk; track p.id) {
                 <tr>
                   <td class="cell-main">{{ p.name }}</td>
                   <td class="muted">{{ p.title }}</td>
+                  <td><div class="tags">@for (s of p.scenarios; track s) { <span class="chip neutral">{{ label(s) }}</span> }</div></td>
                   <td class="r">{{ p.alerts }}</td>
                   <td class="r">{{ p.exposure | lkr }}</td>
                 </tr>

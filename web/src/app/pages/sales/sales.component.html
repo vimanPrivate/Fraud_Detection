@@ -221,6 +221,29 @@
             }
           }
 
+          @if (preview().lowLines.length) {
+            <div class="full callout" [class.bad]="!form.exceptionType" [class.warn]="!!form.exceptionType">
+              <lucide-icon name="trending-down" [size]="18" />
+              <div>
+                @for (l of preview().lowLines; track l.name) {
+                  <p><b>{{ l.name }}</b>: {{ l.profit < 0 ? 'Rs. ' + (-l.profit | number) + ' below cost' : l.margin + '% margin' }}, minimum {{ l.min }}%.</p>
+                }
+                <p>{{ form.exceptionType ? 'Recorded as an approved exception.' : 'This will alert the finance team unless it is an approved clearance sale or promotion.' }}</p>
+              </div>
+            </div>
+          }
+          <label class="field">
+            <span>Price exception</span>
+            <select class="input" name="exType" [(ngModel)]="form.exceptionType">
+              <option value="">None</option>
+              <option value="CLEARANCE">Approved clearance sale</option>
+              <option value="PROMOTION">Approved promotion</option>
+            </select>
+          </label>
+          @if (form.exceptionType) {
+            <label class="field"><span>Approval reference</span><input class="input" name="exRef" [(ngModel)]="form.exceptionRef" placeholder="CLR-2026-11" /></label>
+          }
+
           @if (formError()) { <p class="full form-error">{{ formError() }}</p> }
 
           <button class="btn full" [class.primary]="!preview().needsApproval" type="submit" [disabled]="saving()">

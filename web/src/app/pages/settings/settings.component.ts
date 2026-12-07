@@ -57,10 +57,61 @@ export class SettingsComponent {
         { group: 'discount', key: 'peerOutlierRatio', label: 'Peer outlier at', hint: 'Average rate compared with other salespeople', unit: '×' },
       ],
     },
+    {
+      title: 'Fake supplier invoices', icon: 'file-check',
+      text: 'Three-way match of order, goods received and invoice.',
+      fields: [{ group: 'threeWay', key: 'priceTolerancePct', label: 'Price tolerance', hint: 'Invoice price above the order price', unit: '%' }],
+    },
+    {
+      title: 'Duplicate payments and bank changes', icon: 'landmark',
+      text: 'Compares payments to the same supplier; holds payments after a bank change.',
+      fields: [
+        { group: 'payments', key: 'duplicateWindowDays', label: 'Look back', hint: 'Earlier payments compared', unit: 'days' },
+        { group: 'payments', key: 'fuzzyMaxDistance', label: 'Near-match distance', hint: 'Characters that may differ in the invoice number', unit: 'chars' },
+        { group: 'payments', key: 'bankChangeHoldDays', label: 'Hold after a bank change for', hint: 'Unless verified with the supplier', unit: 'days' },
+      ],
+    },
+    {
+      title: 'Cash reconciliation', icon: 'banknote',
+      text: 'Expected cash against cash deposited, per cashier and day.',
+      fields: [
+        { group: 'cash', key: 'toleranceLkr', label: 'Ignore differences up to', hint: 'Rounding and coin errors', unit: 'Rs.' },
+        { group: 'cash', key: 'highVarianceLkr', label: 'High risk above', hint: 'Shortage in one day', unit: 'Rs.' },
+        { group: 'cash', key: 'repeatShortageCount', label: 'Repeat pattern after', hint: 'Shortages by one cashier in 30 days', unit: 'times' },
+      ],
+    },
+    {
+      title: 'Refunds', icon: 'undo-2',
+      text: 'Refund value against each person\'s own sales.',
+      fields: [
+        { group: 'refunds', key: 'maxRefundRatePct', label: 'Normal refund rate up to', hint: 'Doubled for the returns desk', unit: '%' },
+        { group: 'refunds', key: 'peerOutlierRatio', label: 'Peer outlier at', hint: 'Compared with other salespeople', unit: '×' },
+      ],
+    },
+    {
+      title: 'Minimum margin by category', icon: 'trending-down',
+      text: 'Lines below these margins raise an alert unless they are an approved exception.',
+      fields: [],
+    },
+    {
+      title: 'Supplier collusion', icon: 'handshake',
+      text: 'Concentration of a buyer\'s orders with one supplier.',
+      fields: [
+        { group: 'collusion', key: 'concentrationPct', label: 'Concentration above', hint: 'Share of a buyer\'s orders', unit: '%' },
+        { group: 'collusion', key: 'premiumPct', label: 'Price premium above', hint: 'Against other suppliers, same parts', unit: '%' },
+        { group: 'collusion', key: 'minOrders', label: 'Analyse buyers with at least', hint: 'Purchase orders', unit: 'orders' },
+      ],
+    },
   ];
 
   constructor() {
-    this.api.settings().subscribe((s) => this.s.set(structuredClone(s)));
+    this.api.settings().subscribe((s) => {
+      this.s.set(structuredClone(s));
+      const margin = this.sections.find((x) => x.title.startsWith('Minimum margin'))!;
+      margin.fields = Object.keys(s.margin).map((k) => ({
+        group: 'margin' as keyof Settings, key: k, label: k === 'default' ? 'Other categories' : k, hint: 'Gross margin', unit: '%',
+      }));
+    });
     this.api.audit().subscribe((a) => this.audit.set(a));
   }
 

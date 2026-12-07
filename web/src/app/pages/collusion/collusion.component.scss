@@ -1,0 +1,39 @@
+.buyer { padding: 20px 22px; display: grid; gap: 16px; }
+.buyer.risk-high { border-color: color-mix(in srgb, var(--high) 45%, transparent); }
+.b-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.b-head p { font-size: 13px; margin-top: 2px; }
+
+.mix-bar { position: relative; display: flex; gap: 2px; height: 14px; border-radius: 7px; overflow: visible; }
+.mix-bar i { display: block; flex-basis: 0; min-width: 6px; background: var(--line-2); }
+.mix-bar i:first-child { border-radius: 7px 0 0 7px; }
+.mix-bar i:last-child { border-radius: 0 7px 7px 0; }
+.mix-bar i.top { background: var(--a-purchasing); }
+.mix-bar .limit { position: absolute; top: -5px; bottom: -5px; width: 2px; margin-left: -1px; background: var(--ink); border-radius: 1px; }
+.mix-legend { list-style: none; padding: 0; margin: 10px 0 0; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 12.5px; color: var(--ink-2); }
+.mix-legend li { display: inline-flex; align-items: center; gap: 6px; }
+.mix-legend i { width: 10px; height: 10px; border-radius: 3px; background: var(--line-2); }
+.mix-legend i.top { background: var(--a-purchasing); }
+.mix-legend b { color: var(--ink); font-weight: 600; }
+
+.body { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(260px, 1fr); gap: 20px; }
+.ind { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.ind li { display: flex; gap: 12px; align-items: flex-start; padding: 9px 10px; border-radius: 10px; }
+.ind li lucide-icon { color: var(--ok); margin-top: 2px; flex: none; }
+.ind li.bad { background: var(--high-soft); }
+.ind li.bad lucide-icon { color: var(--high); }
+.ind span { display: block; font-size: 12px; color: var(--muted); }
+.ind b { font-weight: 550; font-size: 13.5px; }
+.side { display: grid; gap: 12px; align-content: start; }
+.cost { display: grid; gap: 2px; padding: 14px 16px; border-radius: var(--r-md); background: var(--bg-2); border: 1px solid var(--line); }
+.cost span { font-size: 12.5px; }
+.cost b { font-size: 26px; font-weight: 650; }
+.cost small { font-size: 12px; }
+
+.quotes { display: flex; gap: 6px; flex-wrap: wrap; }
+.q { display: inline-flex; gap: 6px; align-items: center; padding: 3px 9px; border-radius: 8px; font-size: 12.5px; background: var(--raise); color: var(--ink-2); }
+.q b { color: var(--ink); font-weight: 600; }
+.q.cheap { box-shadow: inset 0 0 0 1px var(--ok); }
+.q.sel { background: var(--accent-soft); color: var(--ink); }
+.q.sel:not(.cheap) { background: var(--high-soft); }
+
+@media (max-width: 1000px) { .body { grid-template-columns: 1fr; } }

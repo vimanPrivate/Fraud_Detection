@@ -1,13 +1,14 @@
 <div class="page">
   <header class="page-head">
     <div>
-      <h1>Inventory loss</h1>
+      <h1>Stock and returns</h1>
       <p>
         Physical counts are reconciled against what the records say should be on the shelf.
         A shortfall above {{ rules().tolerancePct }}% is flagged; above {{ rules().highVariancePct }}% it is high risk.
       </p>
     </div>
     @if (canCreate) {
+        <button class="btn" (click)="showReturn.set(true)"><lucide-icon name="package" [size]="16" />Receive customer return</button>
         <button class="btn primary" (click)="showForm.set(true)"><lucide-icon name="plus" [size]="16" />Record stock count</button>
       }
   </header>
@@ -19,7 +20,35 @@
     <div><span>Counts flagged</span><b class="display-num medium">{{ stats().flagged }}</b></div>
   </section>
 
-  <div>
+  <div class="page-tabs" role="tablist">
+    <button role="tab" [class.on]="tab() === 'counts'" (click)="tab.set('counts')">Stock counts</button>
+    <button role="tab" [class.on]="tab() === 'returns'" (click)="tab.set('returns')">Customer returns received</button>
+  </div>
+
+  @if (tab() === 'returns') {
+    <section class="panel">
+      <div class="panel-head"><div><h2>Customer returns received</h2><p>A refund passes the "returned to stock" check only if it quotes one of these return notes.</p></div></div>
+      <div class="panel-body table-wrap">
+        <table class="data">
+          <thead><tr><th>Return note</th><th>Original invoice</th><th>Part</th><th class="r">Qty</th><th>Condition</th><th>Received by</th></tr></thead>
+          <tbody>
+            @for (r of returns(); track r.id) {
+              <tr>
+                <td><div class="cell-main num">{{ r.id }}</div><div class="cell-sub">{{ r.date | when }}</div></td>
+                <td class="num">{{ r.invoiceNumber }}</td>
+                <td>{{ lk.partName(r.partId) }}</td>
+                <td class="r">{{ r.qty }}</td>
+                <td class="ink-2">{{ r.condition }}</td>
+                <td>{{ lk.userName(r.receivedBy) }}</td>
+              </tr>
+            } @empty { <tr><td colspan="6" class="empty">No returns received yet.</td></tr> }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+
+  <div [hidden]="tab() !== 'counts'">
     <section class="panel">
       <div class="panel-head">
         <div>
@@ -154,3 +183,31 @@
     }
   </div>
 </div>
+
+@if (showReturn()) {
+  <div class="drawer-scrim" (click)="showReturn.set(false)"></div>
+  <aside class="panel form-panel drawer" role="dialog" aria-modal="true" aria-label="Receive customer return" (keydown.escape)="showReturn.set(false)">
+    <div class="panel-head">
+      <div><h2>Receive customer return</h2><p>Issues a return note. Refunds are checked against it.</p></div>
+      <button type="button" class="btn ghost sm close" (click)="showReturn.set(false)" aria-label="Close"><lucide-icon name="x" [size]="18" /></button>
+    </div>
+    <form class="panel-body form-grid" (ngSubmit)="saveReturn()" novalidate>
+      <label class="field"><span>Original invoice number</span><input class="input" name="rinv" [(ngModel)]="ret.invoiceNumber" placeholder="INV-0000" /></label>
+      <label class="field"><span>Date received</span><input class="input" type="date" name="rdate" [(ngModel)]="ret.date" /></label>
+      <label class="field full">
+        <span>Part</span>
+        <select class="input" name="rpart" [(ngModel)]="ret.partId">
+          <option value="" disabled>Choose a part</option>
+          @for (p of lk.parts(); track p.id) { <option [value]="p.id">{{ p.name }}</option> }
+        </select>
+      </label>
+      <label class="field"><span>Quantity</span><input class="input num" type="number" min="1" name="rqty" [(ngModel)]="ret.qty" /></label>
+      <label class="field">
+        <span>Condition</span>
+        <select class="input" name="rcond" [(ngModel)]="ret.condition"><option>Resaleable</option><option>Damaged</option><option>Faulty, return to supplier</option></select>
+      </label>
+      @if (returnError()) { <p class="full form-error">{{ returnError() }}</p> }
+      <button class="btn primary full" type="submit" [disabled]="saving()"><lucide-icon name="package" [size]="16" />{{ saving() ? 'Saving…' : 'Issue return note' }}</button>
+    </form>
+  </aside>
+}

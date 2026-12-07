@@ -8,6 +8,7 @@
       </p>
     </div>
     @if (canCreate) {
+        <button class="btn" (click)="showQuotes.set(true)"><lucide-icon name="scale" [size]="16" />Record quotations</button>
         <button class="btn primary" (click)="showForm.set(true)"><lucide-icon name="plus" [size]="16" />Record purchase</button>
       }
   </header>
@@ -166,3 +167,45 @@
     </section>
   }
 </div>
+
+@if (showQuotes()) {
+  <div class="drawer-scrim" (click)="showQuotes.set(false)"></div>
+  <aside class="panel form-panel drawer" role="dialog" aria-modal="true" aria-label="Record quotations" (keydown.escape)="showQuotes.set(false)">
+    <div class="panel-head">
+      <div><h2>Record quotations</h2><p>Enter every quote you received and which one you chose.</p></div>
+      <button type="button" class="btn ghost sm close" (click)="showQuotes.set(false)" aria-label="Close"><lucide-icon name="x" [size]="18" /></button>
+    </div>
+    <form class="panel-body form-grid" (ngSubmit)="saveQuote()" novalidate>
+      <label class="field full">
+        <span>Spare part</span>
+        <select class="input" name="qpart" [(ngModel)]="quote.partId" (ngModelChange)="syncQuote()">
+          <option value="" disabled>Choose a part</option>
+          @for (p of lk.parts(); track p.id) { <option [value]="p.id">{{ p.name }} ({{ p.sku }})</option> }
+        </select>
+      </label>
+      <label class="field"><span>Quantity</span><input class="input num" type="number" min="1" name="qqty" [(ngModel)]="quote.qty" (ngModelChange)="syncQuote()" /></label>
+      <label class="field"><span>Date</span><input class="input" type="date" name="qdate" [(ngModel)]="quote.date" /></label>
+      <div class="full quote-rows">
+        <div class="qr head"><span>Chosen</span><span>Supplier</span><span>Unit price</span></div>
+        @for (q of quote.quotes; track $index; let i = $index) {
+          <div class="qr">
+            <input type="radio" name="sel" [value]="q.supplierId" [checked]="quote.selectedSupplierId === q.supplierId && !!q.supplierId" (change)="quote.selectedSupplierId = q.supplierId; syncQuote()" [disabled]="!q.supplierId" [attr.aria-label]="'Choose quote ' + (i + 1)" />
+            <select class="input" [name]="'qs' + i" [(ngModel)]="q.supplierId" (ngModelChange)="syncQuote()" aria-label="Supplier">
+              <option value="">No quote</option>
+              @for (s of lk.suppliers(); track s.id) { <option [value]="s.id">{{ s.name }}</option> }
+            </select>
+            <input class="input num" type="number" min="0" [name]="'qp' + i" [(ngModel)]="q.unitPrice" (ngModelChange)="syncQuote()" aria-label="Unit price" />
+          </div>
+        }
+      </div>
+      @if (quoteCheck(); as c) {
+        @if (c.extra > 0) {
+          <div class="full callout warn"><lucide-icon name="triangle-alert" [size]="18" /><div>This is not the cheapest quote. Choosing it costs <b>{{ c.extra | lkr }}</b> more than {{ lk.supplierName(c.cheapest.supplierId) }}. Give a reason.</div></div>
+        }
+      }
+      <label class="field full"><span>Reason for the choice</span><input class="input" name="qreason" [(ngModel)]="quote.reason" /></label>
+      @if (quoteError()) { <p class="full form-error">{{ quoteError() }}</p> }
+      <button class="btn primary full" type="submit" [disabled]="saving()">{{ saving() ? 'Saving…' : 'Save quotations' }}</button>
+    </form>
+  </aside>
+}

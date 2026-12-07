@@ -6,7 +6,9 @@ import { LookupStore } from '../../core/lookup.store';
 import { ToastService } from '../../core/toast.service';
 import { CountsStore } from '../../core/counts.store';
 import { errorMessage } from '../../core/auth.interceptor';
-import { Invoice } from '../../core/models';
+import { HoldReason, Invoice, Payment, Refund, RefundCheck } from '../../core/models';
+import { ActivatedRoute } from '@angular/router';
+import { REFUND_CHECKS } from '../refunds/refunds.component';
 import { UI } from '../../shared/ui';
 
 @Component({
@@ -22,7 +24,15 @@ export class ApprovalsComponent {
   auth = inject(AuthService);
   lk = inject(LookupStore);
 
+  private route = inject(ActivatedRoute);
   all = signal<Invoice[]>([]);
+  refunds = signal<Refund[]>([]);
+  payments = signal<Payment[]>([]);
+  tab = signal<'discounts' | 'refunds' | 'payments'>((this.route.snapshot.queryParamMap.get('tab') as 'refunds') || 'discounts');
+  overrides: Record<string, boolean> = {};
+  refundChecks = REFUND_CHECKS;
+  pendingRefunds = computed(() => this.refunds().filter((r) => r.status === 'PENDING_APPROVAL'));
+  heldPayments = computed(() => this.payments().filter((p) => p.status === 'HELD'));
   notes: Record<string, string> = {};
   busy = signal<string | null>(null);
   errors = signal<Record<string, string>>({});
@@ -42,6 +52,57 @@ export class ApprovalsComponent {
 
   load() {
     this.api.invoices().subscribe((r) => this.all.set(r));
+    this.api.refunds().subscribe((r) => this.refunds.set(r));
+    this.api.payments().subscribe((r) => this.payments.set(r));
+  }
+
+  refundState(r: Refund, k: RefundCheck) {
+    const v = r.evaluation.checks[k];
+    return v === null ? 'pending' : v ? 'ok' : 'fail';
+  }
+  seriousFails(r: Refund) {
+    return r.evaluation.failed.filter((k) => k !== 'amountCorrect' && k !== 'independentApproval');
+  }
+  matched(p: Payment, r: HoldReason) {
+    return this.payments().find((x) => x.id === r.matchId);
+  }
+  bankHold(p: Payment) {
+    return p.evaluation.reasons.some((r) => r.code === 'BANK_CHANGE');
+  }
+
+  decideRefund(r: Refund, decision: 'APPROVED' | 'REJECTED') {
+    const note = (this.notes[r.id] || '').trim();
+    if (decision === 'REJECTED' && !note) return this.errors.update((e) => ({ ...e, [r.id]: 'Add a reason before rejecting.' }));
+    if (decision === 'APPROVED' && this.seriousFails(r).length && !this.overrides[r.id])
+      return this.errors.update((e) => ({ ...e, [r.id]: 'Tick the box to confirm you have checked the failed items.' }));
+    this.errors.update((e) => ({ ...e, [r.id]: '' }));
+    this.busy.set(r.id);
+    this.api.decideRefund(r.id, decision, note, !!this.overrides[r.id]).subscribe({
+      next: () => {
+        this.busy.set(null);
+        this.toast.show(decision === 'APPROVED' ? 'ok' : 'info', `${r.id} ${decision === 'APPROVED' ? 'approved' : 'rejected'}`,
+          decision === 'APPROVED' ? 'The customer can be paid.' : 'No money will be paid out.');
+        this.load();
+        this.counts.refresh();
+      },
+      error: (e) => { this.busy.set(null); this.errors.update((x) => ({ ...x, [r.id]: errorMessage(e) })); },
+    });
+  }
+
+  decidePayment(p: Payment, decision: 'RELEASED' | 'REJECTED') {
+    const note = (this.notes[p.id] || '').trim();
+    if (!note) return this.errors.update((e) => ({ ...e, [p.id]: decision === 'RELEASED' ? 'Explain why this is not a duplicate.' : 'Add a reason.' }));
+    this.errors.update((e) => ({ ...e, [p.id]: '' }));
+    this.busy.set(p.id);
+    this.api.decidePayment(p.id, decision, note).subscribe({
+      next: () => {
+        this.busy.set(null);
+        this.toast.show(decision === 'RELEASED' ? 'ok' : 'info', decision === 'RELEASED' ? `${p.id} released for payment` : `${p.id} rejected`, p.invoiceNo);
+        this.load();
+        this.counts.refresh();
+      },
+      error: (e) => { this.busy.set(null); this.errors.update((x) => ({ ...x, [p.id]: errorMessage(e) })); },
+    });
   }
 
   /** Earlier over-limit discounts from the same salesperson to the same customer. */

@@ -1,0 +1,125 @@
+<div class="page">
+  <header class="page-head">
+    <div>
+      <h1>Cash reconciliation</h1>
+      <p>
+        Every cashier's day is reconciled automatically. Expected cash allows for the opening float, credit, card and LANKAQR sales,
+        approved cash expenses, cash refunds and cash kept in the safe. Differences over Rs. {{ rules().toleranceLkr | number }} are flagged.
+      </p>
+    </div>
+    <button class="btn primary" (click)="drawer.set(true)"><lucide-icon name="banknote" [size]="16" />Close the day</button>
+  </header>
+
+  <section class="stats">
+    <div><span>Days reconciled</span><b class="display-num">{{ stats().count }}</b></div>
+    <div><span>Expected deposits</span><b class="display-num">{{ stats().expected | lkr: true }}</b></div>
+    <div><span>Cash unaccounted for</span><b class="display-num high">{{ stats().short | lkr }}</b></div>
+    <div><span>Days short</span><b class="display-num medium">{{ stats().shortDays }}</b></div>
+  </section>
+
+  <div class="split">
+    <section class="panel">
+      <div class="panel-head">
+        <div><h2>Variance by cashier and day</h2><p>Cash variance = expected cash − actual cash deposited. Select a day to see the workings.</p></div>
+      </div>
+      <div class="panel-body table-wrap">
+        <table class="grid">
+          <thead>
+            <tr><th>Cashier</th>@for (d of days(); track d) { <th>{{ short(d) }}</th> }</tr>
+          </thead>
+          <tbody>
+            @for (p of people(); track p.id) {
+              <tr>
+                <th scope="row"><b>{{ p.name }}</b><small>{{ lk.branchName(p.branchId) }}</small></th>
+                @for (d of days(); track d) {
+                  @if (cell(p.id, d); as c) {
+                    <td>
+                      <button [class]="'cell ' + c.evaluation.risk" [class.sel]="selected()?.id === c.id" (click)="selected.set(c)"
+                              [attr.aria-label]="p.name + ', ' + short(d) + ': ' + (c.evaluation.variance > 0 ? 'short ' : c.evaluation.variance < 0 ? 'over ' : 'balanced ') + (c.evaluation.variance | lkr)">
+                        @if (c.evaluation.variance === 0) { <lucide-icon name="check" [size]="14" [strokeWidth]="3" /> }
+                        @else { {{ c.evaluation.variance > 0 ? '−' : '+' }}{{ (c.evaluation.variance > 0 ? c.evaluation.variance : -c.evaluation.variance) | lkr: true }} }
+                      </button>
+                    </td>
+                  } @else { <td><span class="cell none">–</span></td> }
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+        <div class="legend">
+          <span><i class="ok"></i>Balanced or within Rs. {{ rules().toleranceLkr | number }}</span>
+          <span><i class="medium"></i>Short</span>
+          <span><i class="high"></i>Short over Rs. {{ rules().highVarianceLkr | number }}</span>
+          <span><i class="low"></i>Over</span>
+        </div>
+      </div>
+    </section>
+
+    @if (selected(); as c) {
+      <section class="panel workings">
+        <div class="panel-head">
+          <div>
+            <h2>{{ lk.userName(c.cashierId) }}</h2>
+            <p>{{ lk.branchName(c.branchId) }} branch, {{ c.date | when }}</p>
+          </div>
+          <risk-chip [risk]="c.evaluation.risk" [label]="c.evaluation.variance > 0 ? 'Short' : c.evaluation.variance < 0 ? 'Over' : 'Balanced'" />
+        </div>
+        <div class="panel-body">
+          <table class="ledger">
+            <tbody>
+              @for (l of lines; track l.key) {
+                @if (value(c, l.key) || l.key === 'recordedSales') {
+                  <tr><td>{{ l.label }}</td><td class="r num">{{ l.sign < 0 ? '−' : '' }}{{ value(c, l.key) | number }}</td></tr>
+                }
+              }
+              <tr class="sum"><td>Expected cash receipts</td><td class="r num">{{ c.evaluation.expected | number }}</td></tr>
+              <tr><td>Actual cash deposited</td><td class="r num">{{ c.deposited | number }}</td></tr>
+              <tr class="total" [class]="'total ' + c.evaluation.risk">
+                <td>{{ c.evaluation.variance > 0 ? 'Unexplained shortage' : c.evaluation.variance < 0 ? 'Unexplained surplus' : 'Difference' }}</td>
+                <td class="r num">{{ (c.evaluation.variance < 0 ? -c.evaluation.variance : c.evaluation.variance) | number }}</td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="muted cur">All amounts in LKR</p>
+        </div>
+      </section>
+    }
+  </div>
+</div>
+
+@if (drawer()) {
+  <div class="drawer-scrim" (click)="drawer.set(false)"></div>
+  <aside class="panel form-panel drawer" role="dialog" aria-modal="true" aria-label="Close the day" (keydown.escape)="drawer.set(false)">
+    <div class="panel-head">
+      <div><h2>Close the day</h2><p>Enter the till report figures and the cash you are depositing.</p></div>
+      <button type="button" class="btn ghost sm close" (click)="drawer.set(false)" aria-label="Close"><lucide-icon name="x" [size]="18" /></button>
+    </div>
+    <form class="panel-body form-grid" (ngSubmit)="submit()" novalidate>
+      @if (!isCashier) {
+        <label class="field">
+          <span>Cashier</span>
+          <select class="input" name="cashier" [(ngModel)]="form.cashierId">
+            <option value="" disabled>Choose</option>
+            @for (u of cashiers(); track u.id) { <option [value]="u.id">{{ u.name }}, {{ lk.branchName(u.branchId) }}</option> }
+          </select>
+        </label>
+      }
+      <label class="field" [class.full]="isCashier"><span>Date</span><input class="input" type="date" name="date" [(ngModel)]="form.date" /></label>
+      @for (l of lines; track l.key) {
+        <label class="field"><span>{{ l.label }}</span><input class="input num" type="number" min="0" [name]="l.key" [(ngModel)]="form[l.key]" (ngModelChange)="sync()" /></label>
+      }
+      <label class="field full"><span>Cash deposited to the bank</span><input class="input num" type="number" min="0" name="deposited" [(ngModel)]="form.deposited" (ngModelChange)="sync()" /></label>
+
+      <div class="full equation" [class]="'full equation risk-' + preview().risk">
+        <div class="term"><small>Expected cash</small><b>{{ preview().expected | lkr }}</b></div>
+        <span class="op">−</span>
+        <div class="term"><small>Deposited</small><b>{{ draft().deposited | lkr }}</b></div>
+        <span class="op">=</span>
+        <div class="term"><small>Variance</small><b [class]="preview().risk">{{ preview().variance | lkr }}</b></div>
+      </div>
+
+      @if (formError()) { <p class="full form-error">{{ formError() }}</p> }
+      <button class="btn primary full" type="submit" [disabled]="saving()"><lucide-icon name="check" [size]="16" />{{ saving() ? 'Saving…' : 'Reconcile and close' }}</button>
+    </form>
+  </aside>
+}

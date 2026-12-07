@@ -1,0 +1,159 @@
+<div class="page">
+  <header class="page-head">
+    <div>
+      <h1>Three-way match</h1>
+      <p>
+        A supplier invoice is paid only when it agrees with the purchase order and the goods received note.
+        Anything billed beyond what actually arrived, or above the order price by more than {{ tolerance() }}%, is blocked.
+      </p>
+    </div>
+    <div class="tools">
+      @if (canReceive) { <button class="btn" (click)="open('grn')"><lucide-icon name="package" [size]="16" />Record goods received</button> }
+      @if (canInvoice) { <button class="btn primary" (click)="open('invoice')"><lucide-icon name="plus" [size]="16" />Enter supplier invoice</button> }
+    </div>
+  </header>
+
+  <section class="stats">
+    <div><span>Supplier invoices checked</span><b class="display-num">{{ stats().checked }}</b></div>
+    <div><span>Blocked from payment</span><b class="display-num high">{{ stats().blocked }}</b></div>
+    <div><span>Overpayment stopped</span><b class="display-num">{{ stats().stopped | lkr }}</b></div>
+    <div><span>Orders still awaiting goods</span><b class="display-num medium">{{ stats().awaiting }}</b></div>
+  </section>
+
+  <div class="page-tabs" role="tablist">
+    <button role="tab" [class.on]="tab() === 'invoices'" (click)="tab.set('invoices')">Supplier invoices</button>
+    <button role="tab" [class.on]="tab() === 'orders'" (click)="tab.set('orders')">Orders and deliveries</button>
+  </div>
+
+  @if (tab() === 'invoices') {
+    <section class="panel">
+      <div class="panel-body table-wrap">
+        <table class="data">
+          <thead>
+            <tr><th>Supplier invoice</th><th>PO</th><th class="r">Ordered</th><th class="r">Received</th><th class="r">Invoiced</th><th class="r">Price diff.</th><th>Checks</th><th class="r">Overpayment</th><th>Status</th></tr>
+          </thead>
+          <tbody>
+            @for (i of invoices(); track i.id) {
+              <tr [class]="'flag-' + i.evaluation.risk">
+                <td><div class="cell-main">{{ i.invoiceNo }}</div><div class="cell-sub">{{ lk.supplierName(i.supplierId) }}, {{ i.invoiceDate | when }}</div></td>
+                <td><div class="cell-main num">{{ i.purchaseId }}</div><div class="cell-sub">{{ order(i.purchaseId) ? lk.partName(order(i.purchaseId)!.partId) : '' }}</div></td>
+                <td class="r">{{ i.evaluation.orderedQty }}</td>
+                <td class="r">{{ i.evaluation.receivedQty }}</td>
+                <td class="r"><b [class.high]="i.evaluation.excessQty > 0">{{ i.invoicedQty }}</b></td>
+                <td class="r"><b [class.high]="!i.evaluation.checks.priceMatches">{{ i.evaluation.priceVariancePct > 0 ? '+' : '' }}{{ i.evaluation.priceVariancePct }}%</b></td>
+                <td>
+                  <div class="checks-row">
+                    <span class="check" [class.fail]="!i.evaluation.checks.poExists || !i.evaluation.checks.supplierMatches"><lucide-icon [name]="i.evaluation.checks.poExists && i.evaluation.checks.supplierMatches ? 'check' : 'x'" [size]="12" [strokeWidth]="3" />Order</span>
+                    <span class="check" [class.fail]="!i.evaluation.checks.qtyReceived"><lucide-icon [name]="i.evaluation.checks.qtyReceived ? 'check' : 'x'" [size]="12" [strokeWidth]="3" />Received</span>
+                    <span class="check" [class.fail]="!i.evaluation.checks.priceMatches"><lucide-icon [name]="i.evaluation.checks.priceMatches ? 'check' : 'x'" [size]="12" [strokeWidth]="3" />Price</span>
+                  </div>
+                </td>
+                <td class="r cell-main">{{ i.evaluation.overpayment | lkr }}</td>
+                <td><status-chip [status]="i.status" /></td>
+              </tr>
+            } @empty {
+              <tr><td colspan="9" class="empty">No supplier invoices yet. Enter one to check it against the order and delivery.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  } @else {
+    <section class="panel">
+      <div class="panel-body table-wrap">
+        <table class="data">
+          <thead><tr><th>Order</th><th>Part</th><th>Supplier</th><th class="r">Ordered</th><th>Received</th><th>Invoiced</th><th class="r">Order price</th></tr></thead>
+          <tbody>
+            @for (o of orders(); track o.id) {
+              <tr [class.flag-high]="o.blocked">
+                <td><div class="cell-main num">{{ o.id }}</div><div class="cell-sub">{{ o.date | when }}</div></td>
+                <td class="cell-main">{{ lk.partName(o.partId) }}</td>
+                <td class="ink-2">{{ lk.supplierName(o.supplierId) }}</td>
+                <td class="r">{{ o.qty }}</td>
+                <td><div class="prog"><span><i [style.width.%]="pct(o.receivedQty, o.qty)"></i></span><b class="num">{{ o.receivedQty }}</b></div></td>
+                <td><div class="prog"><span><i [class.over]="o.invoicedQty > o.receivedQty" [style.width.%]="pct(o.invoicedQty, o.qty)"></i></span><b class="num" [class.high]="o.invoicedQty > o.receivedQty">{{ o.invoicedQty }}</b></div></td>
+                <td class="r">{{ o.unitPrice | lkr }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+</div>
+
+@if (drawer() === 'grn') {
+  <div class="drawer-scrim" (click)="drawer.set(null)"></div>
+  <aside class="panel form-panel drawer" role="dialog" aria-modal="true" aria-label="Record goods received" (keydown.escape)="drawer.set(null)">
+    <div class="panel-head">
+      <div><h2>Record goods received</h2><p>Count what actually arrived. This is the second leg of the match.</p></div>
+      <button type="button" class="btn ghost sm close" (click)="drawer.set(null)" aria-label="Close"><lucide-icon name="x" [size]="18" /></button>
+    </div>
+    <form class="panel-body form-grid" (ngSubmit)="saveGrn()" novalidate>
+      <label class="field full">
+        <span>Purchase order</span>
+        <select class="input" name="po" [(ngModel)]="grn.purchaseId">
+          <option value="" disabled>Choose an order</option>
+          @for (o of orders(); track o.id) { <option [value]="o.id">{{ o.id }}: {{ o.qty }} × {{ lk.partName(o.partId) }} ({{ o.receivedQty }} received)</option> }
+        </select>
+      </label>
+      <label class="field"><span>Quantity received</span><input class="input num" type="number" min="1" name="qty" [(ngModel)]="grn.receivedQty" /></label>
+      <label class="field"><span>Date received</span><input class="input" type="date" name="date" [(ngModel)]="grn.date" /></label>
+      <label class="field full"><span>Note</span><input class="input" name="note" [(ngModel)]="grn.note" placeholder="Damaged cartons, short delivery…" /></label>
+      @if (formError()) { <p class="full form-error">{{ formError() }}</p> }
+      <button class="btn primary full" type="submit" [disabled]="saving()"><lucide-icon name="package" [size]="16" />{{ saving() ? 'Saving…' : 'Save goods received note' }}</button>
+    </form>
+  </aside>
+}
+
+@if (drawer() === 'invoice') {
+  <div class="drawer-scrim" (click)="drawer.set(null)"></div>
+  <aside class="panel form-panel drawer" role="dialog" aria-modal="true" aria-label="Enter supplier invoice" (keydown.escape)="drawer.set(null)">
+    <div class="panel-head">
+      <div><h2>Enter supplier invoice</h2><p>It is matched against the order and the goods received before it can be paid.</p></div>
+      <button type="button" class="btn ghost sm close" (click)="drawer.set(null)" aria-label="Close"><lucide-icon name="x" [size]="18" /></button>
+    </div>
+    <form class="panel-body form-grid" (ngSubmit)="saveInvoice()" novalidate>
+      <label class="field full">
+        <span>Purchase order</span>
+        <select class="input" name="po" [(ngModel)]="inv.purchaseId" (ngModelChange)="pickInvoicePo()">
+          <option value="" disabled>Choose an order</option>
+          @for (o of orders(); track o.id) { <option [value]="o.id">{{ o.id }}: {{ lk.partName(o.partId) }}, {{ lk.supplierName(o.supplierId) }}</option> }
+        </select>
+      </label>
+      <label class="field"><span>Supplier invoice number</span><input class="input" name="no" [(ngModel)]="inv.invoiceNo" /></label>
+      <label class="field"><span>Invoice date</span><input class="input" type="date" name="date" [(ngModel)]="inv.invoiceDate" /></label>
+      <label class="field"><span>Quantity billed</span><input class="input num" type="number" min="1" name="qty" [(ngModel)]="inv.invoicedQty" (ngModelChange)="refreshPreview()" /></label>
+      <label class="field"><span>Unit price billed (Rs.)</span><input class="input num" type="number" min="0" name="price" [(ngModel)]="inv.unitPrice" (ngModelChange)="refreshPreview()" /></label>
+
+      @if (preview(); as p) {
+        <div class="full match" [class]="'full match risk-' + p.risk">
+          <div class="mh"></div><div class="mh">Order</div><div class="mh">Received</div><div class="mh">Invoice</div>
+          <div class="ml">Quantity</div>
+          <div class="num">{{ p.orderedQty }}</div>
+          <div class="num">{{ p.receivedQty }}@if (p.alreadyInvoiced) {<small> ({{ p.alreadyInvoiced }} billed)</small>}</div>
+          <div class="num" [class.bad]="p.excessQty > 0">{{ inv.invoicedQty }}</div>
+          <div class="ml">Unit price</div>
+          <div class="num">{{ p.poPrice | lkr }}</div>
+          <div class="muted">n/a</div>
+          <div class="num" [class.bad]="!p.checks.priceMatches">{{ inv.unitPrice | lkr }}</div>
+          <div class="verdict-row">
+            @if (p.risk === 'ok') {
+              <risk-chip risk="ok" label="All three agree" /><span class="muted">Payable: {{ inv.invoicedQty * inv.unitPrice | lkr }}</span>
+            } @else {
+              <risk-chip [risk]="p.risk" label="Will be blocked" />
+              <span>
+                @if (p.excessQty > 0) { {{ p.excessQty }} units billed but not received. }
+                @if (!p.checks.priceMatches) { Price {{ p.priceVariancePct }}% above the order. }
+                Overpayment <b class="high">{{ p.overpayment | lkr }}</b>
+              </span>
+            }
+          </div>
+        </div>
+      }
+
+      @if (formError()) { <p class="full form-error">{{ formError() }}</p> }
+      <button class="btn primary full" type="submit" [disabled]="saving()"><lucide-icon name="file-check" [size]="16" />{{ saving() ? 'Checking…' : 'Check and save invoice' }}</button>
+    </form>
+  </aside>
+}

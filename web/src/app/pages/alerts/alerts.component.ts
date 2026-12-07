@@ -5,12 +5,13 @@ import { LookupStore } from '../../core/lookup.store';
 import { ToastService } from '../../core/toast.service';
 import { CountsStore } from '../../core/counts.store';
 import { errorMessage } from '../../core/auth.interceptor';
-import { AlertStatus, FraudAlert, SCENARIO_LABEL, Scenario } from '../../core/models';
+import { AREAS, AlertStatus, Area, FraudAlert, SCENARIO_LABEL, SCENARIO_NO, SCENARIO_PATH, Scenario, areaOf } from '../../core/models';
+import { RouterLink } from '@angular/router';
 import { UI } from '../../shared/ui';
 
 @Component({
   selector: 'app-alerts',
-  imports: [FormsModule, ...UI],
+  imports: [FormsModule, RouterLink, ...UI],
   templateUrl: './alerts.component.html',
   styleUrl: './alerts.component.scss',
 })
@@ -21,18 +22,24 @@ export class AlertsComponent {
   lk = inject(LookupStore);
 
   all = signal<FraudAlert[]>([]);
+  area = signal<Area | ''>('');
   scenario = signal<Scenario | ''>('');
   state = signal<'active' | 'closed' | 'all'>('active');
   open = signal<string | null>(null);
   note = '';
   busy = signal(false);
 
-  scenarios: Scenario[] = ['PROCUREMENT', 'INVENTORY', 'DISCOUNT'];
+  areas = AREAS;
   label = (s: Scenario) => SCENARIO_LABEL[s];
+  no = (s: Scenario) => SCENARIO_NO[s];
+  path = (s: Scenario) => SCENARIO_PATH[s];
+  scenarioOptions = computed(() => (this.area() ? AREAS.find((a) => a.key === this.area())!.scenarios : AREAS.flatMap((a) => a.scenarios)));
+  pickArea(a: Area | '') { this.area.set(a); this.scenario.set(''); }
 
   visible = computed(() => {
     const sev = { high: 0, medium: 1, low: 2 };
     return this.all()
+      .filter((a) => !this.area() || areaOf(a.scenario) === this.area())
       .filter((a) => !this.scenario() || a.scenario === this.scenario())
       .filter((a) =>
         this.state() === 'all' ? true : this.state() === 'active' ? ['OPEN', 'INVESTIGATING'].includes(a.status) : ['RESOLVED', 'DISMISSED'].includes(a.status)
@@ -40,7 +47,7 @@ export class AlertsComponent {
       .sort((a, b) => sev[a.severity] - sev[b.severity] || b.createdAt.localeCompare(a.createdAt));
   });
 
-  countFor = (s: Scenario) => this.all().filter((a) => a.scenario === s && ['OPEN', 'INVESTIGATING'].includes(a.status)).length;
+  countFor = (ar: Area) => this.all().filter((a) => areaOf(a.scenario) === ar && ['OPEN', 'INVESTIGATING'].includes(a.status)).length;
 
   constructor() {
     this.load();

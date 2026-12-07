@@ -7,18 +7,24 @@
   </header>
 
   <div class="filters">
-    <div class="tabs" role="tablist" aria-label="Scenario">
-      <button role="tab" [attr.aria-selected]="scenario() === ''" [class.on]="scenario() === ''" (click)="scenario.set('')">All scenarios</button>
-      @for (s of scenarios; track s) {
-        <button role="tab" [attr.aria-selected]="scenario() === s" [class.on]="scenario() === s" (click)="scenario.set(s)">
-          <i [style.background]="'var(--s-' + s.toLowerCase() + ')'"></i>{{ label(s) }} <em>{{ countFor(s) }}</em>
+    <div class="tabs" role="tablist" aria-label="Area">
+      <button role="tab" [attr.aria-selected]="area() === ''" [class.on]="area() === ''" (click)="pickArea('')">All areas</button>
+      @for (a of areas; track a.key) {
+        <button role="tab" [attr.aria-selected]="area() === a.key" [class.on]="area() === a.key" (click)="pickArea(a.key)">
+          <i [style.background]="'var(--a-' + a.key.toLowerCase() + ')'"></i>{{ a.label }} <em>{{ countFor(a.key) }}</em>
         </button>
       }
     </div>
+    <div class="tools">
+    <select class="input pill" [ngModel]="scenario()" (ngModelChange)="scenario.set($event)" aria-label="Scenario">
+      <option value="">Every scenario</option>
+      @for (s of scenarioOptions(); track s) { <option [value]="s">{{ no(s) }}. {{ label(s) }}</option> }
+    </select>
     <div class="seg" role="group" aria-label="Status">
       <button [class.on]="state() === 'active'" (click)="state.set('active')">Needs action</button>
       <button [class.on]="state() === 'closed'" (click)="state.set('closed')">Closed</button>
       <button [class.on]="state() === 'all'" (click)="state.set('all')">All</button>
+    </div>
     </div>
   </div>
 
@@ -29,7 +35,7 @@
           <risk-chip [risk]="a.severity" />
           <div class="title">
             <b>{{ a.title }}</b>
-            <small>{{ a.id }} · {{ label(a.scenario) }} · raised {{ a.createdAt | when }}</small>
+            <small>{{ a.id }}, scenario {{ no(a.scenario) }}: {{ label(a.scenario) }}, raised {{ a.createdAt | when }}</small>
           </div>
           @if (a.amountAtRisk) { <span class="amt num">{{ a.amountAtRisk | lkr }}</span> } @else { <span></span> }
           <status-chip [status]="a.status" />
@@ -39,6 +45,7 @@
         @if (open() === a.id) {
           <div class="body">
             <p class="detail">{{ a.detail }}</p>
+            <a class="open-link" [routerLink]="path(a.scenario)">Open {{ label(a.scenario) }}</a>
             @if (a.subjectUserId) {
               <p class="subject"><lucide-icon name="user" [size]="14" />Linked to {{ lk.userName(a.subjectUserId) }}, {{ lk.user(a.subjectUserId)?.title }}</p>
             }

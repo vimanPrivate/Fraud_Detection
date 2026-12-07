@@ -5,7 +5,7 @@ import { AuthService } from '../../core/auth.service';
 import { LookupStore } from '../../core/lookup.store';
 import { ToastService } from '../../core/toast.service';
 import { errorMessage } from '../../core/auth.interceptor';
-import { Risk, StockCount } from '../../core/models';
+import { Risk, StockCount, StockReturn } from '../../core/models';
 import { UI } from '../../shared/ui';
 
 @Component({
@@ -24,6 +24,11 @@ export class InventoryComponent {
   warehouse = signal('');
   saving = signal(false);
   showForm = signal(false);
+  showReturn = signal(false);
+  returns = signal<StockReturn[]>([]);
+  tab = signal<'counts' | 'returns'>('counts');
+  returnError = signal('');
+  ret = { date: new Date().toISOString().slice(0, 10), invoiceNumber: '', partId: '', qty: 1, condition: 'Resaleable' };
   formError = signal('');
   canCreate = this.auth.hasRole('admin', 'manager', 'storekeeper');
   rules = computed(() => this.lk.settings()!.inventory);
@@ -68,6 +73,24 @@ export class InventoryComponent {
 
   load() {
     this.api.stockCounts().subscribe((r) => this.rows.set(r));
+    this.api.stockReturns().subscribe((r) => this.returns.set(r));
+  }
+
+  saveReturn() {
+    this.returnError.set('');
+    if (!this.ret.invoiceNumber.trim() || !this.ret.partId || !(this.ret.qty > 0)) return this.returnError.set('Enter the invoice number, the part and the quantity received back.');
+    this.saving.set(true);
+    this.api.createStockReturn(this.ret).subscribe({
+      next: ({ record }) => {
+        this.saving.set(false);
+        this.showReturn.set(false);
+        this.toast.show('ok', `Return note ${record.id} issued`, 'Give this number to the person processing the refund.', 8000);
+        this.ret = { ...this.ret, invoiceNumber: '', partId: '', qty: 1 };
+        this.tab.set('returns');
+        this.load();
+      },
+      error: (e) => { this.saving.set(false); this.returnError.set(errorMessage(e)); },
+    });
   }
 
   sync() {

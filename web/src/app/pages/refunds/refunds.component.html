@@ -1,0 +1,135 @@
+<div class="page">
+  <header class="page-head">
+    <div>
+      <h1>Refunds</h1>
+      <p>
+        Before any money goes back, the refund is checked against the original invoice, the customer, the warehouse return note
+        and what was actually paid. A manager other than the person processing it must approve every refund.
+      </p>
+    </div>
+    <div class="tools">
+      @if (auth.isAnalyst && stats().pending) { <a class="btn" routerLink="/approvals" [queryParams]="{ tab: 'refunds' }"><lucide-icon name="shield-check" [size]="16" />{{ stats().pending }} waiting for approval</a> }
+      <button class="btn primary" (click)="drawer.set(true)"><lucide-icon name="undo-2" [size]="16" />Process refund</button>
+    </div>
+  </header>
+
+  <section class="stats">
+    <div><span>{{ auth.isAnalyst ? 'Refunds' : 'Your refunds' }}</span><b class="display-num">{{ stats().count }}</b></div>
+    <div><span>Value refunded</span><b class="display-num">{{ stats().value | lkr }}</b></div>
+    <div><span>Failing at least one check</span><b class="display-num high">{{ stats().failing }}</b></div>
+    <div><span>Waiting for approval</span><b class="display-num medium">{{ stats().pending }}</b></div>
+  </section>
+
+  @if (auth.isAnalyst && patterns().length) {
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <h2>Refunds as a share of each salesperson's own sales</h2>
+          <p>Up to {{ rules().maxRefundRatePct }}% is normal. Staff on the returns desk are allowed twice that.</p>
+        </div>
+      </div>
+      <div class="panel-body">
+        <ul class="rates">
+          @for (p of patterns(); track p.id) {
+            <li [class.outlier]="p.outlier">
+              <div class="who">
+                <b>{{ p.name }}</b>
+                <small>{{ p.code }}@if (p.handlesReturns) {, returns desk}</small>
+              </div>
+              <div class="bar">
+                <span class="fill" [class.over]="p.outlier" [style.width.%]="w(p.refundRatePct)"></span>
+                <em class="limit" [style.left.%]="w(p.allowedRatePct)" [attr.title]="'Allowed ' + p.allowedRatePct + '%'"></em>
+              </div>
+              <div class="val">
+                <b class="num" [class.high]="p.outlier">{{ p.refundRatePct }}%</b>
+                <small>{{ p.refundValue | lkr: true }} of {{ p.salesValue | lkr: true }}</small>
+              </div>
+              <div class="flags">
+                @if (p.outlier) { <span class="chip high"><lucide-icon name="triangle-alert" [size]="12" />Outlier</span> }
+                @if (p.failedChecks) { <span class="chip medium">{{ p.failedChecks }} failing</span> }
+              </div>
+            </li>
+          }
+        </ul>
+      </div>
+    </section>
+  }
+
+  <section class="panel">
+    <div class="panel-head"><div><h2>Refund requests</h2><p>Six checks run on every refund</p></div></div>
+    <div class="panel-body table-wrap">
+      <table class="data">
+        <thead><tr><th>Refund</th>@if (auth.isAnalyst) {<th>Processed by</th>}<th>Original sale</th><th>Part</th><th class="r">Amount</th><th>Checks</th><th>Status</th></tr></thead>
+        <tbody>
+          @for (r of rows(); track r.id) {
+            <tr [class]="'flag-' + r.evaluation.risk">
+              <td><div class="cell-main num">{{ r.id }}</div><div class="cell-sub">{{ r.date | when }}</div></td>
+              @if (auth.isAnalyst) { <td><div class="cell-main">{{ lk.userName(r.processedBy) }}</div><div class="cell-sub">{{ lk.user(r.processedBy)?.code }}</div></td> }
+              <td><div class="cell-main num">{{ r.invoiceNumber }}</div><div class="cell-sub">{{ r.customer }}</div></td>
+              <td>{{ r.qty }} × {{ lk.partName(r.partId) }}</td>
+              <td class="r cell-main">{{ r.amount | lkr }}</td>
+              <td>
+                <div class="checks-row">
+                  @for (c of checks; track c.key) {
+                    <span class="check" [class]="'check ' + state(r, c.key)" [attr.title]="state(r, c.key) === 'fail' ? c.fail : null">
+                      <lucide-icon [name]="state(r, c.key) === 'ok' ? 'check' : state(r, c.key) === 'fail' ? 'x' : 'circle-dashed'" [size]="12" [strokeWidth]="3" />{{ c.label }}
+                    </span>
+                  }
+                </div>
+              </td>
+              <td>
+                <status-chip [status]="r.status" [label]="r.status === 'APPROVED' ? 'Approved' : r.status === 'PENDING_APPROVAL' ? 'Waiting for approval' : undefined" />
+                @if (r.approval) { <div class="cell-sub">by {{ lk.userName(r.approval.by) }}</div> }
+              </td>
+            </tr>
+          } @empty {
+            <tr><td colspan="7" class="empty">No refunds yet.</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+@if (drawer()) {
+  <div class="drawer-scrim" (click)="drawer.set(false)"></div>
+  <aside class="panel form-panel drawer" role="dialog" aria-modal="true" aria-label="Process refund" (keydown.escape)="drawer.set(false)">
+    <div class="panel-head">
+      <div><h2>Process refund</h2><p>The refund is checked now and paid only after a manager approves it.</p></div>
+      <button type="button" class="btn ghost sm close" (click)="drawer.set(false)" aria-label="Close"><lucide-icon name="x" [size]="18" /></button>
+    </div>
+    <form class="panel-body form-grid" (ngSubmit)="submit()" novalidate>
+      <label class="field"><span>Original invoice number</span><input class="input" name="inv" [(ngModel)]="form.invoiceNumber" (ngModelChange)="schedulePreview()" placeholder="INV-0000" /></label>
+      <label class="field"><span>Customer</span><input class="input" name="cust" [(ngModel)]="form.customer" (ngModelChange)="schedulePreview()" /></label>
+      <label class="field full">
+        <span>Part returned</span>
+        <select class="input" name="part" [(ngModel)]="form.partId" (ngModelChange)="schedulePreview()">
+          <option value="" disabled>Choose a part</option>
+          @for (p of lk.parts(); track p.id) { <option [value]="p.id">{{ p.name }}</option> }
+        </select>
+      </label>
+      <label class="field"><span>Quantity</span><input class="input num" type="number" min="1" name="qty" [(ngModel)]="form.qty" (ngModelChange)="schedulePreview()" /></label>
+      <label class="field"><span>Refund amount (Rs.)</span><input class="input num" type="number" min="0" name="amount" [(ngModel)]="form.amount" (ngModelChange)="schedulePreview()" /></label>
+      <label class="field"><span>Warehouse return note</span><input class="input" name="rn" [(ngModel)]="form.returnNoteNo" (ngModelChange)="schedulePreview()" placeholder="RN-0000" /><small>Issued when the warehouse receives the part back</small></label>
+      <label class="field"><span>Date</span><input class="input" type="date" name="date" [(ngModel)]="form.date" /></label>
+      <label class="field full"><span>Reason</span><input class="input" name="reason" [(ngModel)]="form.reason" /></label>
+
+      @if (preview(); as p) {
+        <div class="full check-list">
+          @for (c of checks; track c.key) {
+            @if (c.key !== 'independentApproval') {
+              <div [class]="'cl ' + state({ evaluation: p }, c.key)">
+                <lucide-icon [name]="state({ evaluation: p }, c.key) === 'ok' ? 'circle-check' : 'circle-x'" [size]="16" />
+                <span>{{ state({ evaluation: p }, c.key) === 'ok' ? c.label + ' checked' : c.fail }}</span>
+              </div>
+            }
+          }
+          @if (p.invoiceId) { <p class="muted max">Most that can be refunded for this line: {{ p.maxRefundable | lkr }}</p> }
+        </div>
+      }
+
+      @if (formError()) { <p class="full form-error">{{ formError() }}</p> }
+      <button class="btn primary full" type="submit" [disabled]="saving()"><lucide-icon name="undo-2" [size]="16" />{{ saving() ? 'Checking…' : 'Send for approval' }}</button>
+    </form>
+  </aside>
+}

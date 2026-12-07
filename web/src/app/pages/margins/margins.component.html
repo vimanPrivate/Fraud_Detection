@@ -1,0 +1,71 @@
+<div class="page">
+  <header class="page-head">
+    <div>
+      <h1>Margins</h1>
+      <p>
+        Every invoice line is costed. Gross profit = selling price − cost, and gross margin = gross profit ÷ revenue × 100,
+        after the line's share of any discount. Lines below the minimum for their category raise an alert, unless they are an approved clearance sale or promotion.
+      </p>
+    </div>
+  </header>
+
+  <section class="stats">
+    <div><span>Invoice lines costed</span><b class="display-num">{{ stats().lines }}</b></div>
+    <div><span>Below minimum margin</span><b class="display-num medium">{{ stats().below }}</b></div>
+    <div><span>Lost on sales below cost</span><b class="display-num high">{{ stats().loss | lkr }}</b></div>
+    <div><span>Approved exceptions</span><b class="display-num">{{ stats().exceptions }}</b></div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <h2>Invoice lines</h2>
+        <div class="mins">
+          <span class="muted">Minimum margin:</span>
+          @for (c of categories(); track c[0]) { <span class="chip neutral">{{ c[0] }} {{ c[1] }}%</span> }
+        </div>
+      </div>
+      <div class="seg" role="group" aria-label="Filter">
+        <button [class.on]="filter() === 'below'" (click)="filter.set('below')">Below minimum</button>
+        <button [class.on]="filter() === 'exceptions'" (click)="filter.set('exceptions')">Exceptions</button>
+        <button [class.on]="filter() === 'all'" (click)="filter.set('all')">All</button>
+      </div>
+    </div>
+    <div class="panel-body table-wrap">
+      <table class="data">
+        <thead><tr><th>Invoice</th><th>Part</th><th class="r">Revenue</th><th class="r">Cost</th><th class="r">Gross profit</th><th>Margin</th><th>Status</th></tr></thead>
+        <tbody>
+          @for (l of visible(); track l.invoiceId + l.partId) {
+            <tr [class]="l.exception ? '' : 'flag-' + l.risk">
+              <td><div class="cell-main num">{{ l.number }}</div><div class="cell-sub">{{ lk.userName(l.salespersonId) }}, {{ l.date | when }}</div></td>
+              <td><div class="cell-main">{{ l.qty }} × {{ lk.partName(l.partId) }}</div><div class="cell-sub">{{ category(l.partId) }}</div></td>
+              <td class="r">{{ l.revenue | lkr }}</td>
+              <td class="r muted">{{ l.cost | lkr }}</td>
+              <td class="r"><b [class.high]="l.profit < 0">{{ l.profit | lkr }}</b></td>
+              <td>
+                <div class="mbar">
+                  <span class="track">
+                    <span class="zero"></span>
+                    <i [class]="l.profit < 0 ? 'neg' : l.below ? 'low' : 'ok'" [style.left.%]="barLeft(l.marginPct)" [style.width.%]="barWidth(l.marginPct)"></i>
+                    <em class="min" [style.left.%]="mark(l.minMarginPct)" [attr.title]="'Minimum ' + l.minMarginPct + '%'"></em>
+                  </span>
+                  <b class="num" [class.high]="l.profit < 0" [class.medium]="l.below && l.profit >= 0">{{ l.marginPct }}%</b>
+                </div>
+              </td>
+              <td>
+                @if (l.exception) {
+                  <span class="chip accent"><lucide-icon name="info" [size]="12" />{{ l.exception.type === 'CLEARANCE' ? 'Clearance sale' : 'Promotion' }}</span>
+                  <div class="cell-sub">{{ l.exception.reference }}</div>
+                } @else {
+                  <risk-chip [risk]="l.risk" [label]="l.profit < 0 ? 'Below cost' : l.below ? 'Below minimum' : 'Healthy'" />
+                }
+              </td>
+            </tr>
+          } @empty {
+            <tr><td colspan="7" class="empty">Nothing here. Switch to All to see every line.</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>

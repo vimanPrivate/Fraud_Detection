@@ -1,0 +1,196 @@
+<div class="page">
+  <header class="page-head">
+    <div>
+      <h1>Supplier payments</h1>
+      <p>
+        Each payment request is compared with earlier payments to the same supplier, including invoice numbers that only look alike.
+        Payments to a supplier whose bank account changed in the last {{ rules().bankChangeHoldDays }} days are held until someone else
+        verifies the change with the supplier.
+      </p>
+    </div>
+    <div class="tools">
+      @if (auth.isAnalyst && stats().held) { <a class="btn" routerLink="/approvals" [queryParams]="{ tab: 'payments' }"><lucide-icon name="shield-check" [size]="16" />Review {{ stats().held }} on hold</a> }
+      @if (canRequest) { <button class="btn primary" (click)="openPay()"><lucide-icon name="plus" [size]="16" />Request payment</button> }
+    </div>
+  </header>
+
+  <section class="stats">
+    <div><span>Payment requests</span><b class="display-num">{{ stats().requests }}</b></div>
+    <div><span>On hold</span><b class="display-num medium">{{ stats().held }}</b></div>
+    <div><span>Value on hold</span><b class="display-num">{{ stats().heldValue | lkr }}</b></div>
+    <div><span>Unverified bank changes</span><b class="display-num high">{{ stats().unverified }}</b></div>
+  </section>
+
+  <div class="page-tabs" role="tablist">
+    <button role="tab" [class.on]="tab() === 'payments'" (click)="tab.set('payments')">Payments @if (stats().held) {<em>{{ stats().held }}</em>}</button>
+    <button role="tab" [class.on]="tab() === 'banks'" (click)="tab.set('banks')">Supplier bank accounts @if (stats().unverified) {<em>{{ stats().unverified }}</em>}</button>
+  </div>
+
+  @if (tab() === 'payments') {
+    <section class="panel">
+      <div class="panel-head">
+        <div><h2>Payment requests</h2><p>Matched on supplier, invoice number, amount and dates</p></div>
+        <div class="seg" role="group" aria-label="Filter">
+          <button [class.on]="filter() === 'all'" (click)="filter.set('all')">All</button>
+          <button [class.on]="filter() === 'held'" (click)="filter.set('held')">On hold</button>
+        </div>
+      </div>
+      <div class="panel-body table-wrap">
+        <table class="data">
+          <thead><tr><th>Payment</th><th>Supplier</th><th>Invoice</th><th class="r">Amount</th><th>Why it was held</th><th>Status</th></tr></thead>
+          <tbody>
+            @for (p of visible(); track p.id) {
+              <tr [class]="'flag-' + p.evaluation.risk">
+                <td><div class="cell-main num">{{ p.id }}</div><div class="cell-sub">Pay on {{ p.paymentDate | when }}</div></td>
+                <td><div class="cell-main">{{ lk.supplierName(p.supplierId) }}</div>@if (supplier(p.supplierId)?.short) {<div class="cell-sub">{{ supplier(p.supplierId)?.short }}</div>}</td>
+                <td><div class="cell-main num">{{ p.invoiceNo }}</div><div class="cell-sub">dated {{ p.invoiceDate | when }}</div></td>
+                <td class="r cell-main">{{ p.amount | lkr }}</td>
+                <td class="reasons">
+                  @for (r of p.evaluation.reasons; track $index) {
+                    <div class="reason"><span class="chip" [class]="'chip ' + r.severity">{{ reasonText(r.code) }}</span><small>{{ r.detail }}</small></div>
+                  } @empty { <span class="muted">No match found</span> }
+                  @if (p.decision) { <div class="cell-sub">{{ p.decision.decision === 'RELEASED' ? 'Released' : 'Rejected' }} by {{ lk.userName(p.decision.by) }}: {{ p.decision.note }}</div> }
+                </td>
+                <td><status-chip [status]="p.status" /></td>
+              </tr>
+            } @empty {
+              <tr><td colspan="6" class="empty">No payments on hold.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  } @else {
+    <section class="banks">
+      @for (s of suppliers(); track s.id) {
+        <article class="panel bank" [class.unverified]="!s.bank.verified">
+          <div class="b-head">
+            <div>
+              <h3>{{ s.name }}</h3>
+              <p class="muted">{{ s.country }}</p>
+            </div>
+            <status-chip [status]="s.bank.verified ? 'VERIFIED' : 'UNVERIFIED'" />
+          </div>
+          <dl>
+            <div><dt>Bank account</dt><dd><b>{{ s.bank.bankName }}</b> <span class="num">{{ s.bank.accountNo }}</span></dd></div>
+            @if (s.bank.previous) { <div><dt>Previous</dt><dd class="muted">{{ s.bank.previous.bankName }} {{ s.bank.previous.accountNo }}</dd></div> }
+            <div><dt>Last changed</dt><dd>{{ s.bank.changedAt | when: true }} by {{ lk.userName(s.bank.changedBy) }}@if (s.bank.requestChannel) {, requested by {{ s.bank.requestChannel.toLowerCase() }}}</dd></div>
+            @if (s.bank.verified) {
+              <div><dt>Verified</dt><dd>{{ s.bank.verifiedAt | when }} by {{ lk.userName(s.bank.verifiedBy) }}, {{ s.bank.verificationMethod?.toLowerCase() }}</dd></div>
+            }
+            <div><dt>Contact on file</dt><dd>{{ s.contact?.name }}, <span class="num">{{ s.contact?.phone }}</span></dd></div>
+          </dl>
+          <div class="b-actions">
+            @if (canChangeBank) { <button class="btn sm" (click)="openBank(s)">Change bank details</button> }
+            @if (!s.bank.verified && canVerify) {
+              <button class="btn sm primary" (click)="openVerify(s)" [disabled]="s.bank.changedBy === auth.user()?.id" [attr.title]="s.bank.changedBy === auth.user()?.id ? 'You made this change, so someone else must verify it' : null">
+                <lucide-icon name="phone" [size]="14" />Verify with supplier
+              </button>
+            }
+          </div>
+        </article>
+      }
+    </section>
+  }
+</div>
+
+@if (drawer() === 'pay') {
+  <div class="drawer-scrim" (click)="drawer.set(null)"></div>
+  <aside class="panel form-panel drawer" role="dialog" aria-modal="true" aria-label="Request payment" (keydown.escape)="drawer.set(null)">
+    <div class="panel-head">
+      <div><h2>Request payment</h2><p>Checked for duplicates and bank changes before it goes into the payment run.</p></div>
+      <button type="button" class="btn ghost sm close" (click)="drawer.set(null)" aria-label="Close"><lucide-icon name="x" [size]="18" /></button>
+    </div>
+    <form class="panel-body form-grid" (ngSubmit)="savePayment()" novalidate>
+      <label class="field full">
+        <span>Supplier</span>
+        <select class="input" name="sup" [(ngModel)]="pay.supplierId" (ngModelChange)="schedulePreview()">
+          <option value="" disabled>Choose a supplier</option>
+          @for (s of suppliers(); track s.id) { <option [value]="s.id">{{ s.name }}{{ s.bank.verified ? '' : ' (bank change not verified)' }}</option> }
+        </select>
+      </label>
+      <label class="field"><span>Supplier invoice number</span><input class="input" name="no" [(ngModel)]="pay.invoiceNo" (ngModelChange)="schedulePreview()" /></label>
+      <label class="field"><span>Invoice date</span><input class="input" type="date" name="idate" [(ngModel)]="pay.invoiceDate" /></label>
+      <label class="field"><span>Amount (Rs.)</span><input class="input num" type="number" min="0" name="amount" [(ngModel)]="pay.amount" (ngModelChange)="schedulePreview()" /></label>
+      <label class="field"><span>Payment date</span><input class="input" type="date" name="pdate" [(ngModel)]="pay.paymentDate" (ngModelChange)="schedulePreview()" /></label>
+
+      @if (preview(); as p) {
+        @if (p.reasons.length) {
+          <div class="full callout bad">
+            <lucide-icon name="lock" [size]="18" />
+            <div>
+              <b>This payment will be held</b>
+              @for (r of p.reasons; track $index) { <p>{{ r.detail }}</p> }
+            </div>
+          </div>
+        } @else {
+          <div class="full callout"><lucide-icon name="circle-check" [size]="18" /><div>No earlier payment matches this invoice, and the supplier's bank details are verified.</div></div>
+        }
+      }
+
+      @if (formError()) { <p class="full form-error">{{ formError() }}</p> }
+      <button class="btn primary full" type="submit" [disabled]="saving()"><lucide-icon name="landmark" [size]="16" />{{ saving() ? 'Checking…' : 'Submit payment request' }}</button>
+    </form>
+  </aside>
+}
+
+@if (drawer() === 'bank' && target(); as s) {
+  <div class="drawer-scrim" (click)="drawer.set(null)"></div>
+  <aside class="panel form-panel drawer" role="dialog" aria-modal="true" aria-label="Change bank details" (keydown.escape)="drawer.set(null)">
+    <div class="panel-head">
+      <div><h2>Change bank details</h2><p>{{ s.name }}</p></div>
+      <button type="button" class="btn ghost sm close" (click)="drawer.set(null)" aria-label="Close"><lucide-icon name="x" [size]="18" /></button>
+    </div>
+    <form class="panel-body form-grid" (ngSubmit)="saveBank()" novalidate>
+      <div class="full callout warn">
+        <lucide-icon name="triangle-alert" [size]="18" />
+        <div>Changing bank details is the most common route for payment diversion fraud. After you save, every payment to {{ s.name }} is held until another person verifies the change with the supplier.</div>
+      </div>
+      <label class="field full"><span>Bank</span><input class="input" name="bank" [(ngModel)]="bank.bankName" /></label>
+      <label class="field full"><span>Account number</span><input class="input" name="acc" [(ngModel)]="bank.accountNo" /></label>
+      <label class="field full">
+        <span>How was the change requested?</span>
+        <select class="input" name="ch" [(ngModel)]="bank.requestChannel">
+          <option>Email</option><option>Letter</option><option>Phone call</option><option>In person</option>
+        </select>
+      </label>
+      @if (formError()) { <p class="full form-error">{{ formError() }}</p> }
+      <button class="btn primary full" type="submit" [disabled]="saving()">{{ saving() ? 'Saving…' : 'Save and hold payments' }}</button>
+    </form>
+  </aside>
+}
+
+@if (drawer() === 'verify' && target(); as s) {
+  <div class="drawer-scrim" (click)="drawer.set(null)"></div>
+  <aside class="panel form-panel drawer" role="dialog" aria-modal="true" aria-label="Verify bank change" (keydown.escape)="drawer.set(null)">
+    <div class="panel-head">
+      <div><h2>Verify bank change</h2><p>{{ s.name }}</p></div>
+      <button type="button" class="btn ghost sm close" (click)="drawer.set(null)" aria-label="Close"><lucide-icon name="x" [size]="18" /></button>
+    </div>
+    <form class="panel-body form-grid" (ngSubmit)="saveVerify()" novalidate>
+      <div class="full change">
+        <div><small>From</small><b>{{ s.bank.previous?.bankName ?? 'None' }}</b><span class="num">{{ s.bank.previous?.accountNo }}</span></div>
+        <lucide-icon name="chevron-right" [size]="18" />
+        <div><small>To</small><b>{{ s.bank.bankName }}</b><span class="num">{{ s.bank.accountNo }}</span></div>
+      </div>
+      <div class="full callout">
+        <lucide-icon name="phone" [size]="18" />
+        <div>
+          Contact the supplier using the details already on file: <b>{{ s.contact?.name }}, {{ s.contact?.phone }}</b>.
+          Do not use a phone number, email or letterhead from the change request itself, because a fraudster controls those.
+        </div>
+      </div>
+      <label class="field full">
+        <span>How did you verify it?</span>
+        <select class="input" name="method" [(ngModel)]="verify.method">
+          <option value="" disabled>Choose</option>
+          @for (m of methods; track m) { <option [value]="m">{{ m }}</option> }
+        </select>
+      </label>
+      <label class="field full"><span>Note</span><textarea class="input" rows="2" name="note" [(ngModel)]="verify.note" placeholder="Who you spoke to and what they confirmed"></textarea></label>
+      <label class="full confirm"><input type="checkbox" name="ok" [(ngModel)]="verify.confirmed" /> The supplier confirmed the new account number to me.</label>
+      @if (formError()) { <p class="full form-error">{{ formError() }}</p> }
+      <button class="btn primary full" type="submit" [disabled]="saving()"><lucide-icon name="shield-check" [size]="16" />{{ saving() ? 'Saving…' : 'Mark as verified' }}</button>
+    </form>
+  </aside>
+}

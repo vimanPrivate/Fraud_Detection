@@ -56,6 +56,8 @@ export class AuthService {
       case 'procurement': return '/procurement';
       case 'storekeeper': return '/inventory';
       case 'sales': return '/sales';
+      case 'cashier': return '/cash';
+      case 'accounts': return '/supplier-payments';
       default: return '/dashboard';
     }
   }

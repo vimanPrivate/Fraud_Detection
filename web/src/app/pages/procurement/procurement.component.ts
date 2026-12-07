@@ -5,7 +5,7 @@ import { AuthService } from '../../core/auth.service';
 import { LookupStore } from '../../core/lookup.store';
 import { ToastService } from '../../core/toast.service';
 import { errorMessage } from '../../core/auth.interceptor';
-import { Purchase, Risk, SupplierRisk } from '../../core/models';
+import { Purchase, Quotation, Risk, SupplierRisk } from '../../core/models';
 import { UI } from '../../shared/ui';
 
 @Component({
@@ -26,6 +26,20 @@ export class ProcurementComponent {
   query = signal('');
   saving = signal(false);
   showForm = signal(false);
+  showQuotes = signal(false);
+  quoteError = signal('');
+  quote = { date: new Date().toISOString().slice(0, 10), partId: '', qty: 1, selectedSupplierId: '', reason: '',
+    quotes: [{ supplierId: '', unitPrice: 0 }, { supplierId: '', unitPrice: 0 }, { supplierId: '', unitPrice: 0 }] };
+  quoteDraft = signal(this.quote);
+  quoteCheck = computed(() => {
+    const q = this.quoteDraft();
+    const valid = q.quotes.filter((x) => x.supplierId && Number(x.unitPrice) > 0);
+    if (valid.length < 2 || !q.selectedSupplierId) return null;
+    const cheapest = valid.reduce((a, b) => (Number(b.unitPrice) < Number(a.unitPrice) ? b : a));
+    const chosen = valid.find((x) => x.supplierId === q.selectedSupplierId);
+    if (!chosen) return null;
+    return { cheapest, extra: (Number(chosen.unitPrice) - Number(cheapest.unitPrice)) * (Number(q.qty) || 0) };
+  });
   formError = signal('');
 
   canCreate = this.auth.hasRole('admin', 'manager', 'procurement');
@@ -82,6 +96,23 @@ export class ProcurementComponent {
     const p = this.lk.part(this.form.partId);
     if (p && !this.form.unitPrice) this.form.unitPrice = p.normalPrice;
     this.sync();
+  }
+
+  syncQuote() { this.quoteDraft.set({ ...this.quote, quotes: this.quote.quotes.map((q) => ({ ...q })) }); }
+
+  saveQuote() {
+    this.quoteError.set('');
+    this.saving.set(true);
+    this.api.createQuotation(this.quote as unknown as Partial<Quotation>).subscribe({
+      next: () => {
+        this.saving.set(false);
+        this.showQuotes.set(false);
+        this.toast.show('ok', 'Quotations recorded', 'They are kept with your purchase history.');
+        this.quote = { ...this.quote, partId: '', qty: 1, selectedSupplierId: '', reason: '', quotes: this.quote.quotes.map(() => ({ supplierId: '', unitPrice: 0 })) };
+        this.syncQuote();
+      },
+      error: (e) => { this.saving.set(false); this.quoteError.set(errorMessage(e)); },
+    });
   }
 
   barWidth(v: number) {

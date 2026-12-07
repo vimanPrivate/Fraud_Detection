@@ -1,10 +1,10 @@
 import { Component, computed, input, signal } from '@angular/core';
 import { LkrPipe, WhenPipe } from './ui';
-import { SCENARIO_LABEL, Scenario } from '../core/models';
+import { AREAS, Area } from '../core/models';
 
-type Row = { weekEnding: string } & Record<Scenario, number>;
+type Row = { weekEnding: string } & Record<Area, number>;
 
-/** Stacked weekly bars of newly detected exposure, by scenario. */
+/** Stacked weekly bars of newly detected exposure, by area. */
 @Component({
   selector: 'trend-chart',
   imports: [LkrPipe, WhenPipe],
@@ -92,13 +92,13 @@ type Row = { weekEnding: string } & Record<Scenario, number>;
 })
 export class TrendChartComponent {
   rows = input.required<Row[]>();
-  series: Scenario[] = ['PROCUREMENT', 'INVENTORY', 'DISCOUNT'];
+  series: Area[] = AREAS.map((a) => a.key);
   hover = signal(-1);
   asTable = signal(false);
 
-  total = (r: Row) => r.PROCUREMENT + r.INVENTORY + r.DISCOUNT;
+  total = (r: Row) => this.series.reduce((a, k) => a + (r[k] || 0), 0);
   max = computed(() => {
-    const m = Math.max(1, ...this.rows().map(this.total));
+    const m = Math.max(1, ...this.rows().map((r) => this.total(r)));
     const step = this.niceStep(m / 4);
     return Math.ceil(m / step) * step;
   });
@@ -107,8 +107,8 @@ export class TrendChartComponent {
     return [0, 1, 2, 3, 4].map((i) => Math.round(i * step));
   });
 
-  label(s: Scenario) { return SCENARIO_LABEL[s]; }
-  color(s: Scenario) { return `var(--s-${s.toLowerCase()})`; }
+  label(s: Area) { return AREAS.find((a) => a.key === s)!.label; }
+  color(s: Area) { return `var(--a-${s.toLowerCase()})`; }
   short(d: string) { return new Date(d + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); }
 
   private niceStep(raw: number) {
