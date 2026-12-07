@@ -1,0 +1,234 @@
+<div class="page">
+  <header class="page-head">
+    <div>
+      <h1>Sales discounts</h1>
+      <p>
+        Discounts up to {{ rules().approvalLimitPct }}% go through. Above that, the invoice is held and cannot be completed
+        until a manager other than the salesperson approves it.
+      </p>
+    </div>
+    <div class="tools">
+    @if (auth.isAnalyst && stats().held) {
+      <a class="btn" routerLink="/approvals"><lucide-icon name="shield-check" [size]="16" />{{ stats().held }} waiting for approval</a>
+    }
+      @if (canCreate) {
+        <button class="btn primary" (click)="showForm.set(true)"><lucide-icon name="plus" [size]="16" />New invoice</button>
+      }
+    </div>
+  </header>
+
+  <section class="stats">
+    <div><span>{{ isSales ? 'Your invoices' : 'Invoices' }}</span><b class="display-num">{{ stats().invoices }}</b></div>
+    <div><span>Discount given</span><b class="display-num">{{ stats().discount | lkr }}</b></div>
+    <div><span>Average discount rate</span><b class="display-num">{{ stats().avgRate }}%</b></div>
+    <div><span>Held for approval</span><b class="display-num medium">{{ stats().held }}</b></div>
+  </section>
+
+  @if (auth.isAnalyst && employees().length) {
+    <section class="grid-2">
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>Discount rate by salesperson</h2>
+            <p>Average rate across their invoices, compared with the {{ rules().approvalLimitPct }}% limit</p>
+          </div>
+        </div>
+        <div class="panel-body">
+          <ul class="emp">
+            @for (e of employees(); track e.id) {
+              <li [class.outlier]="e.outlier">
+                <div class="who">
+                  <b>{{ e.name }}</b>
+                  <small>{{ e.code }} · {{ e.invoices }} invoices</small>
+                </div>
+                <div class="rate-bar" [attr.aria-label]="e.name + ' average ' + e.avgRate + '%, highest ' + e.maxRate + '%'">
+                  <span class="max" [style.width.%]="pct(e.maxRate)" title="Highest single discount"></span>
+                  <span class="avg" [class.over]="e.avgRate > rules().approvalLimitPct" [style.width.%]="pct(e.avgRate)"></span>
+                  <em class="limit" [style.left.%]="pct(rules().approvalLimitPct)"></em>
+                </div>
+                <div class="val">
+                  <b class="num" [class.high]="e.avgRate > rules().approvalLimitPct">{{ e.avgRate }}%</b>
+                  <small>max {{ e.maxRate }}%</small>
+                </div>
+                @if (e.outlier) {
+                  <span class="chip high"><lucide-icon name="triangle-alert" [size]="12" />{{ e.peerRatio }}× peers</span>
+                } @else { <span></span> }
+              </li>
+            }
+          </ul>
+          <div class="emp-legend">
+            <span><i class="avg"></i>Average rate</span>
+            <span><i class="max"></i>Highest single discount</span>
+            <span><i class="limit"></i>Approval limit</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>Repeated high discounts to one customer</h2>
+            <p>{{ rules().repeatCustomerCount }} or more over-limit invoices from the same salesperson to the same customer raises an alert</p>
+          </div>
+        </div>
+        <div class="panel-body table-wrap">
+          <table class="data">
+            <thead><tr><th>Salesperson → customer</th><th class="r">Over limit</th><th class="r">Avg rate</th><th class="r">Discount</th></tr></thead>
+            <tbody>
+              @for (c of repeat(); track c.salespersonId + c.customer) {
+                <tr [class.flag-high]="c.flagged" [class.flag-medium]="!c.flagged">
+                  <td><div class="cell-main">{{ c.customer }}</div><div class="cell-sub">by {{ c.salesperson }}</div></td>
+                  <td class="r">{{ c.highDiscount }} of {{ c.invoices }}</td>
+                  <td class="r"><b class="num high">{{ c.avgRate }}%</b></td>
+                  <td class="r">{{ c.discount | lkr }}</td>
+                </tr>
+              } @empty {
+                <tr><td colspan="4" class="empty">No customer has received repeated over-limit discounts.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  }
+
+  <div>
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <h2>{{ isSales ? 'Your invoices' : 'Invoices' }}</h2>
+          <p>Discount rate = discount ÷ original price × 100</p>
+        </div>
+        <div class="seg" role="group" aria-label="Filter">
+          <button [class.on]="filter() === 'all'" (click)="filter.set('all')">All</button>
+          <button [class.on]="filter() === 'over'" (click)="filter.set('over')">Over limit</button>
+          <button [class.on]="filter() === 'held'" (click)="filter.set('held')">Held</button>
+        </div>
+      </div>
+      <div class="panel-body table-wrap">
+        <table class="data">
+          <thead>
+            <tr><th>Invoice</th>@if (!isSales) {<th>Salesperson</th>}<th>Customer</th><th class="r">Value</th><th class="r">Discount</th><th>Rate</th><th>Status</th></tr>
+          </thead>
+          <tbody>
+            @for (r of visible(); track r.id) {
+              <tr [class]="'flag-' + r.evaluation.risk">
+                <td><div class="cell-main num">{{ r.number }}</div><div class="cell-sub">{{ r.date | when }}</div></td>
+                @if (!isSales) {
+                  <td><div class="cell-main">{{ lk.userName(r.salespersonId) }}</div><div class="cell-sub">{{ lk.user(r.salespersonId)?.code }}</div></td>
+                }
+                <td class="ink-2">{{ r.customer }}</td>
+                <td class="r">{{ r.evaluation.gross | lkr }}</td>
+                <td class="r cell-main">{{ r.discount | lkr }}</td>
+                <td>
+                  <div class="vbar">
+                    <span class="track">
+                      <i [class]="r.evaluation.risk" [style.width.%]="barW(r.evaluation.discountRate)"></i>
+                      <em class="mark" [style.left.%]="barW(rules().approvalLimitPct)"></em>
+                    </span>
+                    <b class="num" [class]="'num ' + r.evaluation.risk">{{ r.evaluation.discountRate }}%</b>
+                  </div>
+                </td>
+                <td>
+                  <status-chip [status]="r.status" />
+                  @if (r.approval) { <div class="cell-sub">by {{ lk.userName(r.approval.by) }}</div> }
+                </td>
+              </tr>
+            } @empty {
+              <tr><td [attr.colspan]="isSales ? 6 : 7" class="empty">No invoices match this filter.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    @if (canCreate && showForm()) {
+      <div class="drawer-scrim" (click)="showForm.set(false)"></div>
+      <aside class="panel form-panel drawer" role="dialog" aria-modal="true" [attr.aria-label]="'New invoice'" (keydown.escape)="showForm.set(false)">
+        <div class="panel-head">
+          <div>
+            <h2>New invoice</h2>
+            <p>The discount is checked against policy before the invoice can be completed.</p>
+          </div>
+          <button type="button" class="btn ghost sm close" (click)="showForm.set(false)" aria-label="Close"><lucide-icon name="x" [size]="18" /></button>
+        </div>
+        <form class="panel-body form-grid" (ngSubmit)="submit()" novalidate>
+          <label class="field" [class.full]="isSales">
+            <span>Customer</span>
+            <input class="input" name="customer" list="customers" [(ngModel)]="form.customer" autocomplete="off" />
+            <datalist id="customers">@for (c of customers(); track c) { <option [value]="c"></option> }</datalist>
+          </label>
+          @if (!isSales) {
+            <label class="field">
+              <span>Salesperson</span>
+              <select class="input" name="salespersonId" [(ngModel)]="form.salespersonId">
+                <option value="" disabled>Choose</option>
+                @for (u of salespeople(); track u.id) { <option [value]="u.id">{{ u.name }} ({{ u.code }})</option> }
+              </select>
+            </label>
+          }
+
+          <div class="full lines">
+            <div class="line head"><span>Part</span><span>Qty</span><span>Unit price</span><span></span></div>
+            @for (l of lines(); track $index; let i = $index) {
+              <div class="line">
+                <select class="input" [name]="'part' + i" [ngModel]="l.partId" (ngModelChange)="pickPart(i, $event)" aria-label="Part">
+                  <option value="" disabled>Choose a part</option>
+                  @for (p of lk.parts(); track p.id) { <option [value]="p.id">{{ p.name }}</option> }
+                </select>
+                <input class="input num" type="number" min="1" [name]="'qty' + i" [ngModel]="l.qty" (ngModelChange)="setLine(i, { qty: +$event })" aria-label="Quantity" />
+                <input class="input num" type="number" min="0" [name]="'price' + i" [ngModel]="l.unitPrice" (ngModelChange)="setLine(i, { unitPrice: +$event })" aria-label="Unit price" />
+                <button type="button" class="btn ghost sm" (click)="removeLine(i)" [disabled]="lines().length === 1" aria-label="Remove line"><lucide-icon name="trash-2" [size]="15" /></button>
+              </div>
+            }
+            <button type="button" class="btn sm add" (click)="addLine()"><lucide-icon name="plus" [size]="14" />Add line</button>
+          </div>
+
+          <label class="field">
+            <span>Discount (Rs.)</span>
+            <input class="input num" type="number" min="0" name="discount" [ngModel]="discount()" (ngModelChange)="discount.set(+$event)" />
+          </label>
+          <label class="field">
+            <span>Invoice date</span>
+            <input class="input" type="date" name="date" [(ngModel)]="form.date" />
+          </label>
+
+          @if (preview(); as p) {
+            @if (p.gross > 0) {
+              <div class="full equation" [class]="'full equation risk-' + p.risk">
+                <div class="term"><small>Discount</small><b>{{ p.discount | lkr }}</b></div>
+                <span class="op">÷</span>
+                <div class="term"><small>Original price</small><b>{{ p.gross | lkr }}</b></div>
+                <span class="op">=</span>
+                <div class="term"><small>Discount rate</small><b [class]="p.risk">{{ p.rate }}%</b></div>
+                <div class="verdict">
+                  <span class="muted">Customer pays {{ p.net | lkr }}. Limit without approval: {{ p.limitAmount | lkr }}.</span>
+                </div>
+              </div>
+              @if (p.needsApproval) {
+                <div class="full hold">
+                  <lucide-icon name="lock" [size]="18" />
+                  <div>
+                    <b>This invoice will be held</b>
+                    <p>{{ p.rate }}% is above the {{ rules().approvalLimitPct }}% limit. It cannot be completed until a manager independently approves the discount.</p>
+                  </div>
+                </div>
+                <label class="field full">
+                  <span>Reason for the discount</span>
+                  <textarea class="input" rows="2" name="reason" [(ngModel)]="form.discountReason" placeholder="Shown to the approving manager"></textarea>
+                </label>
+              }
+            }
+          }
+
+          @if (formError()) { <p class="full form-error">{{ formError() }}</p> }
+
+          <button class="btn full" [class.primary]="!preview().needsApproval" type="submit" [disabled]="saving()">
+            <lucide-icon [name]="preview().needsApproval ? 'lock' : 'check'" [size]="16" />
+            {{ saving() ? 'Saving…' : preview().needsApproval ? 'Submit for manager approval' : 'Complete invoice' }}
+          </button>
+        </form>
+      </aside>
+    }
+  </div>
+</div>

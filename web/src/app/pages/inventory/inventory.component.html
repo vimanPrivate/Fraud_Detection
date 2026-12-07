@@ -1,0 +1,156 @@
+<div class="page">
+  <header class="page-head">
+    <div>
+      <h1>Inventory loss</h1>
+      <p>
+        Physical counts are reconciled against what the records say should be on the shelf.
+        A shortfall above {{ rules().tolerancePct }}% is flagged; above {{ rules().highVariancePct }}% it is high risk.
+      </p>
+    </div>
+    @if (canCreate) {
+        <button class="btn primary" (click)="showForm.set(true)"><lucide-icon name="plus" [size]="16" />Record stock count</button>
+      }
+  </header>
+
+  <section class="stats">
+    <div><span>Stock counts</span><b class="display-num">{{ stats().counts }}</b></div>
+    <div><span>Units missing</span><b class="display-num high">{{ stats().missing }}</b></div>
+    <div><span>Estimated loss</span><b class="display-num">{{ stats().loss | lkr }}</b></div>
+    <div><span>Counts flagged</span><b class="display-num medium">{{ stats().flagged }}</b></div>
+  </section>
+
+  <div>
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <h2>Stock reconciliations</h2>
+          <p>Expected = opening + purchases − sales &nbsp;·&nbsp; Loss = (expected − counted) × unit cost</p>
+        </div>
+        <div class="tools">
+          <select class="input" style="height:36px;width:auto;border-radius:999px" [ngModel]="warehouse()" (ngModelChange)="warehouse.set($event)" aria-label="Warehouse">
+            <option value="">All warehouses</option>
+            @for (w of lk.warehouses(); track w.id) { <option [value]="w.id">{{ w.name }}</option> }
+          </select>
+          <div class="seg" role="group" aria-label="Filter">
+            <button [class.on]="!onlyFlagged()" (click)="onlyFlagged.set(false)">All</button>
+            <button [class.on]="onlyFlagged()" (click)="onlyFlagged.set(true)">Flagged</button>
+          </div>
+        </div>
+      </div>
+      <div class="panel-body table-wrap">
+        <table class="data">
+          <thead>
+            <tr>
+              <th>Count</th><th>Part</th><th class="r">Opening</th><th class="r">+ Bought</th><th class="r">− Sold</th>
+              <th class="r">Expected</th><th class="r">Counted</th><th class="r">Missing</th><th class="r">Loss</th><th>Risk</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (r of visible(); track r.id) {
+              <tr [class]="'flag-' + r.evaluation.risk">
+                <td><div class="cell-main">{{ lk.warehouseName(r.warehouseId) }}</div><div class="cell-sub">{{ r.id }} · {{ r.date | when }}</div></td>
+                <td><div class="cell-main">{{ lk.partName(r.partId) }}</div><div class="cell-sub">{{ r.evaluation.unitCost | lkr }} each</div></td>
+                <td class="r">{{ r.opening }}</td>
+                <td class="r">{{ r.purchases }}</td>
+                <td class="r">{{ r.sales }}</td>
+                <td class="r cell-main">{{ r.evaluation.expected }}</td>
+                <td class="r cell-main">{{ r.actual }}</td>
+                <td class="r">
+                  <b class="num" [class]="'num ' + r.evaluation.risk">
+                    {{ r.evaluation.variance > 0 ? r.evaluation.variance : r.evaluation.variance < 0 ? '+' + (-r.evaluation.variance) + ' extra' : '0' }}
+                  </b>
+                </td>
+                <td class="r">{{ r.evaluation.loss | lkr }}</td>
+                <td><risk-chip [risk]="r.evaluation.risk" [label]="r.evaluation.risk === 'low' ? 'Surplus' : undefined" /></td>
+              </tr>
+            } @empty {
+              <tr><td colspan="10" class="empty">No counts match this filter.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    @if (canCreate && showForm()) {
+      <div class="drawer-scrim" (click)="showForm.set(false)"></div>
+      <aside class="panel form-panel drawer" role="dialog" aria-modal="true" [attr.aria-label]="'Record a stock count'" (keydown.escape)="showForm.set(false)">
+        <div class="panel-head">
+          <div>
+            <h2>Record a stock count</h2>
+            <p>Enter the figures from the records, then what is physically on the shelf.</p>
+          </div>
+          <button type="button" class="btn ghost sm close" (click)="showForm.set(false)" aria-label="Close"><lucide-icon name="x" [size]="18" /></button>
+        </div>
+        <form class="panel-body form-grid" (ngSubmit)="submit()" novalidate>
+          <label class="field">
+            <span>Warehouse</span>
+            <select class="input" name="warehouseId" [(ngModel)]="form.warehouseId" (ngModelChange)="sync()">
+              <option value="" disabled>Choose</option>
+              @for (w of lk.warehouses(); track w.id) { <option [value]="w.id">{{ w.name }}</option> }
+            </select>
+          </label>
+          <label class="field">
+            <span>Count date</span>
+            <input class="input" type="date" name="date" [(ngModel)]="form.date" />
+          </label>
+          <label class="field full">
+            <span>Spare part</span>
+            <select class="input" name="partId" [(ngModel)]="form.partId" (ngModelChange)="sync()">
+              <option value="" disabled>Choose a part</option>
+              @for (p of lk.parts(); track p.id) { <option [value]="p.id">{{ p.name }} ({{ p.sku }})</option> }
+            </select>
+          </label>
+          <label class="field">
+            <span>Opening stock</span>
+            <input class="input num" type="number" min="0" name="opening" [(ngModel)]="form.opening" (ngModelChange)="sync()" />
+          </label>
+          <label class="field">
+            <span>New purchases</span>
+            <input class="input num" type="number" min="0" name="purchases" [(ngModel)]="form.purchases" (ngModelChange)="sync()" />
+          </label>
+          <label class="field">
+            <span>Units sold</span>
+            <input class="input num" type="number" min="0" name="sales" [(ngModel)]="form.sales" (ngModelChange)="sync()" />
+          </label>
+          <label class="field">
+            <span>Physically counted</span>
+            <input class="input num" type="number" min="0" name="actual" [(ngModel)]="form.actual" (ngModelChange)="sync()" />
+          </label>
+
+          @if (preview(); as p) {
+            <div class="full equation" [class]="'full equation risk-' + p.risk">
+              <div class="term"><small>Opening</small><b>{{ draft().opening }}</b></div>
+              <span class="op">+</span>
+              <div class="term"><small>Bought</small><b>{{ draft().purchases }}</b></div>
+              <span class="op">−</span>
+              <div class="term"><small>Sold</small><b>{{ draft().sales }}</b></div>
+              <span class="op">=</span>
+              <div class="term"><small>Expected</small><b>{{ p.expected }}</b></div>
+              <div class="verdict">
+                <span>Expected {{ p.expected }} − counted {{ draft().actual }} =</span>
+                <b [class]="p.risk">
+                  @if (p.variance > 0) { {{ p.variance }} missing ({{ p.pct }}%) }
+                  @else if (p.variance < 0) { {{ -p.variance }} extra }
+                  @else { no difference }
+                </b>
+              </div>
+              @if (p.variance > 0 && p.part) {
+                <div class="verdict">
+                  <span>Loss = {{ p.variance }} × {{ p.unitCost | lkr }} =</span>
+                  <b [class]="p.risk">{{ p.loss | lkr }}</b>
+                  <risk-chip [risk]="p.risk" />
+                </div>
+              }
+            </div>
+          }
+
+          @if (formError()) { <p class="full form-error">{{ formError() }}</p> }
+
+          <button class="btn primary full" type="submit" [disabled]="saving()">
+            <lucide-icon name="plus" [size]="16" />{{ saving() ? 'Saving…' : 'Save stock count' }}
+          </button>
+        </form>
+      </aside>
+    }
+  </div>
+</div>

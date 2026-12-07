@@ -1,0 +1,76 @@
+<div class="page">
+  <header class="page-head">
+    <div>
+      <h1>Alerts</h1>
+      <p>Every rule breach and suspicious pattern, highest risk first. Open one to record what you found and close it.</p>
+    </div>
+  </header>
+
+  <div class="filters">
+    <div class="tabs" role="tablist" aria-label="Scenario">
+      <button role="tab" [attr.aria-selected]="scenario() === ''" [class.on]="scenario() === ''" (click)="scenario.set('')">All scenarios</button>
+      @for (s of scenarios; track s) {
+        <button role="tab" [attr.aria-selected]="scenario() === s" [class.on]="scenario() === s" (click)="scenario.set(s)">
+          <i [style.background]="'var(--s-' + s.toLowerCase() + ')'"></i>{{ label(s) }} <em>{{ countFor(s) }}</em>
+        </button>
+      }
+    </div>
+    <div class="seg" role="group" aria-label="Status">
+      <button [class.on]="state() === 'active'" (click)="state.set('active')">Needs action</button>
+      <button [class.on]="state() === 'closed'" (click)="state.set('closed')">Closed</button>
+      <button [class.on]="state() === 'all'" (click)="state.set('all')">All</button>
+    </div>
+  </div>
+
+  <section class="list">
+    @for (a of visible(); track a.id) {
+      <article [class]="'panel alert sev-' + a.severity + (open() === a.id ? ' expanded' : '')">
+        <button class="row" (click)="toggle(a.id)" [attr.aria-expanded]="open() === a.id">
+          <risk-chip [risk]="a.severity" />
+          <div class="title">
+            <b>{{ a.title }}</b>
+            <small>{{ a.id }} · {{ label(a.scenario) }} · raised {{ a.createdAt | when }}</small>
+          </div>
+          @if (a.amountAtRisk) { <span class="amt num">{{ a.amountAtRisk | lkr }}</span> } @else { <span></span> }
+          <status-chip [status]="a.status" />
+          <lucide-icon name="chevron-right" [size]="18" class="chev" />
+        </button>
+
+        @if (open() === a.id) {
+          <div class="body">
+            <p class="detail">{{ a.detail }}</p>
+            @if (a.subjectUserId) {
+              <p class="subject"><lucide-icon name="user" [size]="14" />Linked to {{ lk.userName(a.subjectUserId) }}, {{ lk.user(a.subjectUserId)?.title }}</p>
+            }
+
+            @if (a.notes.length) {
+              <ol class="notes">
+                @for (n of a.notes; track $index) {
+                  <li><span class="muted">{{ lk.userName(n.by) }}, {{ n.at | when: true }}</span>{{ n.text }}</li>
+                }
+              </ol>
+            }
+
+            <div class="act">
+              <textarea class="input" rows="2" [(ngModel)]="note" name="note" placeholder="What did you find? Notes are kept with the alert."></textarea>
+              <div class="buttons">
+                <button class="btn sm" (click)="update(a)" [disabled]="busy() || !note.trim()">Add note</button>
+                @if (a.status === 'OPEN') {
+                  <button class="btn sm" (click)="update(a, 'INVESTIGATING')" [disabled]="busy()"><lucide-icon name="search" [size]="14" />Start investigation</button>
+                }
+                @if (a.status === 'OPEN' || a.status === 'INVESTIGATING') {
+                  <button class="btn sm ghost" (click)="update(a, 'DISMISSED')" [disabled]="busy()">Dismiss as false alarm</button>
+                  <button class="btn sm ok" (click)="update(a, 'RESOLVED')" [disabled]="busy()"><lucide-icon name="check" [size]="14" />Resolve</button>
+                } @else {
+                  <button class="btn sm" (click)="update(a, 'OPEN')" [disabled]="busy()">Reopen</button>
+                }
+              </div>
+            </div>
+          </div>
+        }
+      </article>
+    } @empty {
+      <div class="panel empty">No alerts here. Switch the filter to see closed alerts.</div>
+    }
+  </section>
+</div>

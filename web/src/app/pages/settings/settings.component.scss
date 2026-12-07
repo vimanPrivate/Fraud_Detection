@@ -1,0 +1,18 @@
+.sec-head { display: flex; gap: 12px; align-items: flex-start; }
+.sec-head lucide-icon { color: var(--accent); margin-top: 2px; display: flex; }
+.rules { display: grid; gap: 4px; }
+.rule {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 118px;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.rule:last-child { border-bottom: 0; }
+.rule b { display: block; font-weight: 550; font-size: 13.5px; }
+.rule small { color: var(--muted); font-size: 12px; }
+.unit-input { position: relative; }
+.unit-input .input { padding-right: 46px; }
+.unit-input span { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 12.5px; }
+.log { max-height: 460px; overflow: auto; }

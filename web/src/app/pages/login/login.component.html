@@ -1,0 +1,85 @@
+<main class="login">
+  <section class="story" aria-hidden="true">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" width="34" height="34"><rect width="32" height="32" rx="9" fill="#1f2c44"/><path d="M6 21a10 10 0 0 1 20 0" fill="none" stroke="#2f3f5c" stroke-width="3" stroke-linecap="round"/><path d="M6 21a10 10 0 0 1 14.5-8.9" fill="none" stroke="#f0525b" stroke-width="3" stroke-linecap="round"/><path d="M16 21l5.5-7" stroke="#e8edf6" stroke-width="2.4" stroke-linecap="round"/><circle cx="16" cy="21" r="2.4" fill="#e8edf6"/></svg>
+      <span>Sentinel</span>
+    </div>
+
+    <div class="headline">
+      <h1>Catch the leak before it reaches the ledger.</h1>
+      <p>Every purchase, stock count and invoice is checked against your rules the moment it's entered. What doesn't add up is flagged, or held until a manager signs off.</p>
+    </div>
+
+    <div class="instrument">
+      <risk-gauge [value]="78" label="Supplier pricing" />
+      <ul class="readings">
+        <li>
+          <span class="dot high"></span>
+          <div><b>Alternator</b><small>Paid Rs. 68,000 against Rs. 45,000 normal</small></div>
+          <strong class="high">+51.1%</strong>
+        </li>
+        <li>
+          <span class="dot high"></span>
+          <div><b>Timing belt kit</b><small>110 expected, 95 on the shelf</small></div>
+          <strong class="high">−15</strong>
+        </li>
+        <li>
+          <span class="dot medium"></span>
+          <div><b>Invoice to Kamal Motors</b><small>Held until a manager approves</small></div>
+          <strong class="medium">30%</strong>
+        </li>
+      </ul>
+    </div>
+
+    <p class="foot">Lanka Auto Spares (Pvt) Ltd · Colombo, Kandy, Galle</p>
+  </section>
+
+  <section class="form-side">
+    <form class="card" (ngSubmit)="submit()" novalidate>
+      <div>
+        <h2>Sign in</h2>
+        <p class="muted">Use your Sentinel account.</p>
+      </div>
+
+      <label class="field">
+        <span>Username</span>
+        <div class="input-icon">
+          <lucide-icon name="user" [size]="16" />
+          <input class="input" name="username" [(ngModel)]="username" autocomplete="username" autofocus />
+        </div>
+      </label>
+
+      <label class="field">
+        <span>Password</span>
+        <div class="input-icon">
+          <lucide-icon name="lock" [size]="16" />
+          <input class="input" name="password" [type]="showPw() ? 'text' : 'password'" [(ngModel)]="password" autocomplete="current-password" />
+          <button type="button" class="eye" (click)="showPw.set(!showPw())" [attr.aria-label]="showPw() ? 'Hide password' : 'Show password'">
+            <lucide-icon [name]="showPw() ? 'eye-off' : 'eye'" [size]="16" />
+          </button>
+        </div>
+      </label>
+
+      @if (error()) {
+        <p class="error" role="alert"><lucide-icon name="triangle-alert" [size]="15" />{{ error() }}</p>
+      }
+
+      <button class="btn primary big" type="submit" [disabled]="busy()">
+        {{ busy() ? 'Signing in…' : 'Sign in' }}
+      </button>
+
+      <div class="demo">
+        <p>Demo accounts <span class="muted">(click to fill)</span></p>
+        <div class="demo-list">
+          @for (d of demo; track d.u) {
+            <button type="button" (click)="fill(d)" [class.active]="username === d.u">
+              <b>{{ d.u }}</b>
+              <span>{{ d.who }}</span>
+              <small>{{ d.sees }}</small>
+            </button>
+          }
+        </div>
+      </div>
+    </form>
+  </section>
+</main>

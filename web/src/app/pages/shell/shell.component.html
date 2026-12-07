@@ -1,0 +1,57 @@
+<div class="shell" [class.open]="navOpen()">
+  <aside class="side">
+    <a class="brand" routerLink="/">
+      <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><rect width="32" height="32" rx="9" fill="var(--raise)"/><path d="M6 21a10 10 0 0 1 20 0" fill="none" stroke="var(--line-2)" stroke-width="3" stroke-linecap="round"/><path d="M6 21a10 10 0 0 1 14.5-8.9" fill="none" stroke="var(--high)" stroke-width="3" stroke-linecap="round"/><path d="M16 21l5.5-7" stroke="var(--ink)" stroke-width="2.4" stroke-linecap="round"/><circle cx="16" cy="21" r="2.4" fill="var(--ink)"/></svg>
+      <div>
+        <b>Sentinel</b>
+        <small>{{ lookups.data()?.company ?? 'Fraud detection' }}</small>
+      </div>
+    </a>
+
+    <nav aria-label="Main">
+      @for (g of nav(); track g.group) {
+        <p class="group">{{ g.group }}</p>
+        @for (i of g.items; track i.path) {
+          <a [routerLink]="i.path" routerLinkActive="active" class="nav-link">
+            <lucide-icon [name]="i.icon" [size]="18" />
+            <span>{{ i.label }}</span>
+            @if (i.badge && i.badge() > 0) {
+              <em class="badge" [class]="'badge ' + i.tone">{{ i.badge() }}</em>
+            }
+          </a>
+        }
+      }
+    </nav>
+
+    <div class="me">
+      <div class="avatar">{{ initials() }}</div>
+      <div class="who">
+        <b>{{ auth.user()?.name }}</b>
+        <small>{{ auth.user()?.title }} · {{ roleLabel() }}</small>
+      </div>
+      <button class="icon-btn" (click)="theme.toggle()" [attr.aria-label]="theme.theme() === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'">
+        <lucide-icon [name]="theme.theme() === 'dark' ? 'sun' : 'moon'" [size]="17" />
+      </button>
+      <button class="icon-btn" (click)="auth.logout()" aria-label="Sign out" title="Sign out">
+        <lucide-icon name="log-out" [size]="17" />
+      </button>
+    </div>
+  </aside>
+
+  <div class="scrim" (click)="navOpen.set(false)"></div>
+
+  <div class="main">
+    <header class="mobile-bar">
+      <button class="icon-btn" (click)="navOpen.set(true)" aria-label="Open menu"><lucide-icon name="menu" [size]="20" /></button>
+      <b>Sentinel</b>
+    </header>
+
+    @if (loadError()) {
+      <div class="page"><div class="panel empty">{{ loadError() }}</div></div>
+    } @else if (ready()) {
+      <router-outlet />
+    } @else {
+      <div class="loading"><span></span></div>
+    }
+  </div>
+</div>

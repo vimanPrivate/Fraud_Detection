@@ -1,0 +1,111 @@
+<div class="page">
+  <header class="page-head">
+    <div>
+      <h1>Discount approvals</h1>
+      <p>Invoices with a discount above {{ limit() }}% are held here. You cannot approve an invoice you raised yourself.</p>
+    </div>
+  </header>
+
+  <section class="queue">
+    @for (inv of pending(); track inv.id) {
+      <article class="panel ticket">
+        <div class="t-main">
+          <div class="t-head">
+            <div>
+              <span class="muted num">{{ inv.number }} · {{ inv.date | when }}</span>
+              <h2>{{ inv.customer }}</h2>
+              <p class="ink-2">Raised by <b>{{ lk.userName(inv.salespersonId) }}</b> ({{ lk.user(inv.salespersonId)?.code }}), {{ lk.branchName(inv.branchId) }} branch</p>
+            </div>
+            <div class="rate">
+              <span class="display-num" [class]="'display-num ' + inv.evaluation.risk">{{ inv.evaluation.discountRate }}%</span>
+              <small>discount · limit {{ limit() }}%</small>
+            </div>
+          </div>
+
+          <table class="data items">
+            <thead><tr><th>Part</th><th class="r">Qty</th><th class="r">Unit price</th><th class="r">Line total</th></tr></thead>
+            <tbody>
+              @for (it of inv.items; track $index) {
+                <tr><td>{{ lk.partName(it.partId) }}</td><td class="r">{{ it.qty }}</td><td class="r">{{ it.unitPrice | lkr }}</td><td class="r">{{ it.qty * it.unitPrice | lkr }}</td></tr>
+              }
+            </tbody>
+            <tfoot>
+              <tr><td colspan="3">Original price</td><td class="r">{{ inv.evaluation.gross | lkr }}</td></tr>
+              <tr><td colspan="3">Discount</td><td class="r high">− {{ inv.discount | lkr }}</td></tr>
+              <tr class="net"><td colspan="3">Customer pays</td><td class="r">{{ inv.evaluation.net | lkr }}</td></tr>
+            </tfoot>
+          </table>
+
+          @if (inv.discountReason) {
+            <blockquote><span class="muted">Salesperson's reason</span>{{ inv.discountReason }}</blockquote>
+          }
+        </div>
+
+        <div class="t-side">
+          <h3>Before you decide</h3>
+          <ul class="checks">
+            <li [class.bad]="inv.evaluation.excessDiscount > 0">
+              <lucide-icon name="triangle-alert" [size]="15" />
+              <span><b>{{ inv.evaluation.excessDiscount | lkr }}</b> is above what policy allows on this invoice.</span>
+            </li>
+            <li [class.bad]="history(inv).length > 0">
+              <lucide-icon [name]="history(inv).length ? 'triangle-alert' : 'circle-check'" [size]="15" />
+              @if (history(inv).length) {
+                <span><b>{{ history(inv).length }} earlier</b> over-limit discounts from this salesperson to {{ inv.customer }}.</span>
+              } @else {
+                <span>No earlier over-limit discounts to this customer.</span>
+              }
+            </li>
+            <li [class.bad]="avgRate(inv) > limit()">
+              <lucide-icon [name]="avgRate(inv) > limit() ? 'triangle-alert' : 'circle-check'" [size]="15" />
+              <span>This salesperson's average discount is <b>{{ avgRate(inv) }}%</b>.</span>
+            </li>
+          </ul>
+
+          @if (ownInvoice(inv)) {
+            <p class="own"><lucide-icon name="ban" [size]="15" />You raised this invoice, so another manager must decide.</p>
+          } @else {
+            <label class="field">
+              <span>Note</span>
+              <textarea class="input" rows="2" [(ngModel)]="notes[inv.id]" [name]="'note' + inv.id" placeholder="Required when rejecting"></textarea>
+            </label>
+            @if (errors()[inv.id]) { <p class="form-error">{{ errors()[inv.id] }}</p> }
+            <div class="actions">
+              <button class="btn danger" (click)="decide(inv, 'REJECTED')" [disabled]="busy() === inv.id"><lucide-icon name="x" [size]="16" />Reject discount</button>
+              <button class="btn ok" (click)="decide(inv, 'APPROVED')" [disabled]="busy() === inv.id"><lucide-icon name="check" [size]="16" />Approve</button>
+            </div>
+          }
+        </div>
+      </article>
+    } @empty {
+      <div class="panel empty">
+        <lucide-icon name="shield-check" [size]="28" />
+        <p>Nothing is waiting. Invoices with a discount above {{ limit() }}% will appear here.</p>
+      </div>
+    }
+  </section>
+
+  @if (decided().length) {
+    <section class="panel">
+      <div class="panel-head"><div><h2>Recent decisions</h2></div></div>
+      <div class="panel-body table-wrap">
+        <table class="data">
+          <thead><tr><th>Invoice</th><th>Salesperson</th><th>Customer</th><th class="r">Rate</th><th>Decision</th><th>Decided by</th><th>Note</th></tr></thead>
+          <tbody>
+            @for (i of decided(); track i.id) {
+              <tr>
+                <td class="num cell-main">{{ i.number }}</td>
+                <td>{{ lk.userName(i.salespersonId) }}</td>
+                <td class="ink-2">{{ i.customer }}</td>
+                <td class="r">{{ i.evaluation.discountRate }}%</td>
+                <td><status-chip [status]="i.status" /></td>
+                <td>{{ lk.userName(i.approval!.by) }}<div class="cell-sub">{{ i.approval!.at | when: true }}</div></td>
+                <td class="muted">{{ i.approval!.note || '—' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+</div>

@@ -1,0 +1,168 @@
+<div class="page">
+  <header class="page-head">
+    <div>
+      <h1>Supplier pricing</h1>
+      <p>
+        Each purchase is compared with the part's normal price. Above {{ rules().warnVariancePct }}% it is flagged for review;
+        above {{ rules().highVariancePct }}% it is treated as high risk. Repeated overpricing between the same buyer and supplier raises a separate alert.
+      </p>
+    </div>
+    @if (canCreate) {
+        <button class="btn primary" (click)="showForm.set(true)"><lucide-icon name="plus" [size]="16" />Record purchase</button>
+      }
+  </header>
+
+  <section class="stats">
+    <div><span>Purchases checked</span><b class="display-num">{{ rows().length }}</b></div>
+    <div><span>Total spend</span><b class="display-num">{{ stats().spend | lkr: true }}</b></div>
+    <div><span>Flagged purchases</span><b class="display-num high">{{ stats().flagged }}</b></div>
+    <div><span>Paid above normal on flagged</span><b class="display-num">{{ stats().overpaid | lkr }}</b></div>
+  </section>
+
+  <div>
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <h2>Purchases</h2>
+          <p>Variance = (paid price − normal price) ÷ normal price × 100</p>
+        </div>
+        <div class="tools">
+          <div class="search">
+            <lucide-icon name="search" [size]="15" />
+            <input class="input" placeholder="Part, supplier or PO" [ngModel]="query()" (ngModelChange)="query.set($event)" aria-label="Search purchases" />
+          </div>
+          <div class="seg" role="group" aria-label="Filter">
+            <button [class.on]="!onlyFlagged()" (click)="onlyFlagged.set(false)">All</button>
+            <button [class.on]="onlyFlagged()" (click)="onlyFlagged.set(true)">Flagged</button>
+          </div>
+        </div>
+      </div>
+      <div class="panel-body table-wrap">
+        <table class="data">
+          <thead>
+            <tr>
+              <th>Purchase</th><th>Part</th><th>Supplier</th><th class="r">Qty</th>
+              <th class="r">Normal</th><th class="r">Paid</th><th>Variance</th><th class="r">Above normal</th><th>Risk</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (r of visible(); track r.id) {
+              <tr [class]="'flag-' + r.evaluation.risk">
+                <td><div class="cell-main num">{{ r.id }}</div><div class="cell-sub">{{ r.date | when }}</div></td>
+                <td><div class="cell-main">{{ lk.partName(r.partId) }}</div><div class="cell-sub">{{ lk.part(r.partId)?.sku }}</div></td>
+                <td class="ink-2">{{ lk.supplierName(r.supplierId) }}</td>
+                <td class="r">{{ r.qty }}</td>
+                <td class="r muted">{{ r.evaluation.normalPrice | lkr }}</td>
+                <td class="r cell-main">{{ r.unitPrice | lkr }}</td>
+                <td>
+                  <div class="vbar" [attr.title]="r.evaluation.variancePct + '%'">
+                    <span class="track">
+                      <i [class]="r.evaluation.risk" [style.width.%]="barWidth(r.evaluation.variancePct)"></i>
+                      <em class="mark" [style.left.%]="barWidth(rules().warnVariancePct)"></em>
+                      <em class="mark" [style.left.%]="barWidth(rules().highVariancePct)"></em>
+                    </span>
+                    <b class="num" [class]="'num ' + r.evaluation.risk">{{ r.evaluation.variancePct > 0 ? '+' : '' }}{{ r.evaluation.variancePct }}%</b>
+                  </div>
+                </td>
+                <td class="r">{{ r.evaluation.overpayment | lkr }}</td>
+                <td><risk-chip [risk]="r.evaluation.risk" /></td>
+              </tr>
+            } @empty {
+              <tr><td colspan="9" class="empty">No purchases match. Clear the search or switch to All.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    @if (canCreate && showForm()) {
+      <div class="drawer-scrim" (click)="showForm.set(false)"></div>
+      <aside class="panel form-panel drawer" role="dialog" aria-modal="true" [attr.aria-label]="'Record a purchase'" (keydown.escape)="showForm.set(false)">
+        <div class="panel-head">
+          <div>
+            <h2>Record a purchase</h2>
+            <p>The price is checked before it is saved.</p>
+          </div>
+          <button type="button" class="btn ghost sm close" (click)="showForm.set(false)" aria-label="Close"><lucide-icon name="x" [size]="18" /></button>
+        </div>
+        <form class="panel-body form-grid" (ngSubmit)="submit()" novalidate>
+          <label class="field full">
+            <span>Spare part</span>
+            <select class="input" name="partId" [(ngModel)]="form.partId" (ngModelChange)="pickPart()">
+              <option value="" disabled>Choose a part</option>
+              @for (p of lk.parts(); track p.id) { <option [value]="p.id">{{ p.name }} ({{ p.sku }})</option> }
+            </select>
+          </label>
+          <label class="field full">
+            <span>Supplier</span>
+            <select class="input" name="supplierId" [(ngModel)]="form.supplierId" (ngModelChange)="sync()">
+              <option value="" disabled>Choose a supplier</option>
+              @for (s of lk.suppliers(); track s.id) { <option [value]="s.id">{{ s.name }}</option> }
+            </select>
+          </label>
+          <label class="field">
+            <span>Quantity</span>
+            <input class="input num" type="number" min="1" name="qty" [(ngModel)]="form.qty" (ngModelChange)="sync()" />
+          </label>
+          <label class="field">
+            <span>Unit price paid (Rs.)</span>
+            <input class="input num" type="number" min="0" name="unitPrice" [(ngModel)]="form.unitPrice" (ngModelChange)="sync()" />
+          </label>
+          <label class="field full">
+            <span>Purchase date</span>
+            <input class="input" type="date" name="date" [(ngModel)]="form.date" />
+          </label>
+
+          @if (preview(); as p) {
+            <div class="full equation" [class]="'full equation risk-' + p.risk">
+              <div class="term"><small>Paid</small><b>{{ draft().unitPrice | lkr }}</b></div>
+              <span class="op">vs</span>
+              <div class="term"><small>Normal</small><b>{{ p.normal | lkr }}</b></div>
+              <span class="op">=</span>
+              <div class="term"><small>Variance</small><b [class]="p.risk">{{ p.variancePct > 0 ? '+' : '' }}{{ p.variancePct }}%</b></div>
+              <div class="verdict">
+                <risk-chip [risk]="p.risk" />
+                @if (p.overpayment > 0) { <span class="muted">{{ p.overpayment | lkr }} above normal on this order</span> }
+              </div>
+            </div>
+          }
+
+          @if (formError()) { <p class="full form-error">{{ formError() }}</p> }
+
+          <button class="btn primary full" type="submit" [disabled]="saving()">
+            <lucide-icon name="plus" [size]="16" />{{ saving() ? 'Saving…' : 'Record purchase' }}
+          </button>
+        </form>
+      </aside>
+    }
+  </div>
+
+  @if (auth.isAnalyst && suppliers().length) {
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <h2>Suppliers by money paid above normal</h2>
+          <p>A supplier with several flagged purchases from the same buyer is a sign of a kickback arrangement.</p>
+        </div>
+      </div>
+      <div class="panel-body table-wrap">
+        <table class="data">
+          <thead><tr><th>Supplier</th><th>Country</th><th class="r">Purchases</th><th class="r">Spend</th><th class="r">Avg variance</th><th class="r">Flagged</th><th class="r">Above normal</th></tr></thead>
+          <tbody>
+            @for (s of suppliers(); track s.id) {
+              <tr [class.flag-high]="s.flagged >= rules().repeatSupplierCount" [class.flag-medium]="s.flagged === 1">
+                <td class="cell-main">{{ s.name }}</td>
+                <td class="muted">{{ s.country }}</td>
+                <td class="r">{{ s.purchases }}</td>
+                <td class="r">{{ s.spend | lkr }}</td>
+                <td class="r">{{ s.avgVariancePct }}%</td>
+                <td class="r">{{ s.flagged }}</td>
+                <td class="r cell-main">{{ s.overpayment | lkr }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+</div>

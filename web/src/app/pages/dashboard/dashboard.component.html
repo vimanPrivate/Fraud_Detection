@@ -1,0 +1,125 @@
+<div class="page">
+  <header class="page-head">
+    <div>
+      <h1>Overview</h1>
+      <p>Open findings across supplier pricing, inventory and sales discounts. Figures update as soon as a purchase, stock count or invoice is entered.</p>
+    </div>
+    <a class="btn" routerLink="/alerts"><lucide-icon name="siren" [size]="16" />Review alerts</a>
+  </header>
+
+  @if (error()) { <div class="panel empty">{{ error() }}</div> }
+
+  @if (d(); as d) {
+    <section class="exposure panel">
+      <div class="lead">
+        <span class="muted">Money at risk in open alerts</span>
+        <strong class="display-num">{{ d.totals.exposure | lkr }}</strong>
+        <div class="bar" aria-hidden="true">
+          @for (s of scenarios; track s.key) {
+            @if (d.scenarios[s.key].exposure > 0) {
+              <i [style.flex-grow]="share(s.key)" [style.background]="'var(--s-' + s.key.toLowerCase() + ')'"></i>
+            }
+          }
+        </div>
+        <ul class="bar-legend">
+          @for (s of scenarios; track s.key) {
+            <li><i [style.background]="'var(--s-' + s.key.toLowerCase() + ')'"></i>{{ label(s.key) }} <b>{{ d.scenarios[s.key].exposure | lkr: true }}</b></li>
+          }
+        </ul>
+      </div>
+      <dl class="facts">
+        <div><dt>Open alerts</dt><dd class="display-num">{{ d.totals.openAlerts }}</dd></div>
+        <div><dt>High risk</dt><dd class="display-num high">{{ d.totals.highAlerts }}</dd></div>
+        <div>
+          <dt>Invoices held</dt>
+          <dd class="display-num medium">{{ d.totals.pendingApprovals }}</dd>
+          @if (d.totals.pendingApprovals) { <a routerLink="/approvals">Approve or reject</a> }
+        </div>
+        <div><dt>Records checked</dt><dd class="display-num">{{ d.totals.purchasesReviewed + d.totals.stockCounts + d.totals.invoices }}</dd></div>
+      </dl>
+    </section>
+
+    <section class="gauges">
+      @for (s of scenarios; track s.key) {
+        <a class="gauge-card panel" [routerLink]="s.path">
+          <div class="g-head">
+            <span class="g-icon" [style.color]="'var(--s-' + s.key.toLowerCase() + ')'"><lucide-icon [name]="s.icon" [size]="18" /></span>
+            <div>
+              <h2>{{ label(s.key) }}</h2>
+              <p>{{ s.rule }}</p>
+            </div>
+          </div>
+          <risk-gauge [value]="d.scenarios[s.key].riskIndex" [label]="label(s.key)" />
+          <div class="g-foot">
+            <span><b class="num">{{ d.scenarios[s.key].openAlerts }}</b> open {{ d.scenarios[s.key].openAlerts === 1 ? 'alert' : 'alerts' }}</span>
+            <span><b class="num">{{ d.scenarios[s.key].exposure | lkr }}</b> at risk</span>
+          </div>
+        </a>
+      }
+    </section>
+
+    <section class="split">
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>Newly detected exposure</h2>
+            <p>Amount at risk on alerts raised each week</p>
+          </div>
+        </div>
+        <div class="panel-body"><trend-chart [rows]="d.trend" /></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>Latest open alerts</h2>
+            <p>Newest first</p>
+          </div>
+          <a routerLink="/alerts" class="see-all">See all</a>
+        </div>
+        <ul class="feed">
+          @for (a of d.recentAlerts; track a.id) {
+            <li>
+              <a [routerLink]="link(a.refType)">
+                <span class="sev" [class]="'sev ' + a.severity"></span>
+                <div>
+                  <b>{{ a.title }}</b>
+                  <small>{{ label(a.scenario) }} · {{ a.createdAt | when }}</small>
+                </div>
+                @if (a.amountAtRisk) { <span class="amt num">{{ a.amountAtRisk | lkr: true }}</span> }
+              </a>
+            </li>
+          } @empty {
+            <li class="empty">No open alerts. New ones appear here as records are entered.</li>
+          }
+        </ul>
+      </div>
+    </section>
+
+    @if (d.peopleAtRisk.length) {
+      <section class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>Staff linked to open alerts</h2>
+            <p>Use this to decide who to interview first. An alert is a reason to look, not proof.</p>
+          </div>
+        </div>
+        <div class="panel-body table-wrap">
+          <table class="data">
+            <thead><tr><th>Employee</th><th>Role</th><th class="r">Open alerts</th><th class="r">Amount at risk</th></tr></thead>
+            <tbody>
+              @for (p of d.peopleAtRisk; track p.id) {
+                <tr>
+                  <td class="cell-main">{{ p.name }}</td>
+                  <td class="muted">{{ p.title }}</td>
+                  <td class="r">{{ p.alerts }}</td>
+                  <td class="r">{{ p.exposure | lkr }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    }
+  }
+</div>

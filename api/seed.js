@@ -1,0 +1,152 @@
+// Builds data/db.json with demo users, master data and the three scenarios
+// from the brief. Run with: npm run seed   (overwrites the existing database)
+const fs = require('fs');
+const path = require('path');
+const bcrypt = require('bcryptjs');
+const engine = require('./engine');
+
+const out = process.env.FFDS_DB || path.join(__dirname, 'data', 'db.json');
+const hash = (p) => bcrypt.hashSync(p, 10);
+
+const data = {
+  meta: { company: 'Lanka Auto Spares (Pvt) Ltd', currency: 'LKR', seededAt: new Date().toISOString() },
+  settings: {
+    procurement: { warnVariancePct: 10, highVariancePct: 25, zScoreLimit: 3, repeatSupplierCount: 2 },
+    inventory: { tolerancePct: 2, highVariancePct: 10 },
+    discount: { approvalLimitPct: 10, highDiscountPct: 20, repeatCustomerCount: 3, peerOutlierRatio: 2 },
+  },
+  users: [
+    { id: 'U001', username: 'admin', name: 'Dilani Fernando', role: 'admin', title: 'Finance Controller', branchId: 'B01' },
+    { id: 'U002', username: 'manager', name: 'Ruwan Jayasinghe', role: 'manager', title: 'Branch Manager', branchId: 'B01' },
+    { id: 'U003', username: 'buyer', name: 'Chamara Silva', role: 'procurement', title: 'Procurement Officer', branchId: 'B01' },
+    { id: 'U004', username: 'store', name: 'Sunil Bandara', role: 'storekeeper', title: 'Warehouse Keeper', branchId: 'B01' },
+    { id: 'U005', username: 'sales.a', name: 'Nimal Perera', code: 'Employee A', role: 'sales', title: 'Sales Representative', branchId: 'B01' },
+    { id: 'U006', username: 'sales.b', name: 'Ishara Gunawardena', code: 'Employee B', role: 'sales', title: 'Sales Representative', branchId: 'B01' },
+    { id: 'U007', username: 'sales.c', name: 'Kasun Rathnayake', code: 'Employee C', role: 'sales', title: 'Sales Representative', branchId: 'B02' },
+    { id: 'U008', username: 'sales.d', name: 'Tharindu Wijesekara', code: 'Employee D', role: 'sales', title: 'Sales Representative', branchId: 'B03' },
+  ],
+  branches: [
+    { id: 'B01', name: 'Colombo' },
+    { id: 'B02', name: 'Kandy' },
+    { id: 'B03', name: 'Galle' },
+  ],
+  warehouses: [
+    { id: 'W01', name: 'Colombo Central', branchId: 'B01' },
+    { id: 'W02', name: 'Kandy Depot', branchId: 'B02' },
+  ],
+  suppliers: [
+    { id: 'S01', name: 'Lanka Auto Imports (Pvt) Ltd', country: 'Sri Lanka' },
+    { id: 'S02', name: 'Asia Parts Trading', country: 'Singapore' },
+    { id: 'S03', name: 'Prime Motor Components', country: 'Japan' },
+    { id: 'S04', name: 'Eastern Spares & Co', country: 'India' },
+  ],
+  parts: [
+    { id: 'P001', sku: 'OF-1102', name: 'Oil filter', category: 'Engine', normalPrice: 2500, sellingPrice: 3500 },
+    { id: 'P002', sku: 'BP-2210', name: 'Brake pads', category: 'Brakes', normalPrice: 12000, sellingPrice: 15000 },
+    { id: 'P003', sku: 'AL-4500', name: 'Alternator', category: 'Electrical', normalPrice: 45000, sellingPrice: 60000 },
+    { id: 'P004', sku: 'FP-2500', name: 'Fuel pump', category: 'Fuel system', normalPrice: 25000, sellingPrice: 32000 },
+    { id: 'P005', sku: 'SP-0680', name: 'Spark plug set', category: 'Engine', normalPrice: 6800, sellingPrice: 9000 },
+    { id: 'P006', sku: 'SA-1850', name: 'Shock absorber', category: 'Suspension', normalPrice: 18500, sellingPrice: 24000 },
+    { id: 'P007', sku: 'TB-0800', name: 'Timing belt kit', category: 'Engine', normalPrice: 8000, sellingPrice: 11000 },
+    { id: 'P008', sku: 'RD-3200', name: 'Radiator', category: 'Cooling', normalPrice: 32000, sellingPrice: 40000 },
+    { id: 'P009', sku: 'CK-3800', name: 'Clutch kit', category: 'Transmission', normalPrice: 38000, sellingPrice: 50000 },
+    { id: 'P010', sku: 'HL-2100', name: 'Headlamp assembly', category: 'Electrical', normalPrice: 21000, sellingPrice: 26000 },
+  ],
+  purchases: [],
+  stockCounts: [],
+  invoices: [],
+  alerts: [],
+  auditLog: [],
+};
+
+data.users.forEach((u) => {
+  const pw = { admin: 'Admin@123', manager: 'Manager@123', buyer: 'Buyer@123', store: 'Store@123' }[u.username] || 'Sales@123';
+  u.passwordHash = hash(pw);
+});
+
+const ts = (d, h = 10) => `${d}T${String(h).padStart(2, '0')}:15:00.000Z`;
+
+/* ---------- Scenario 1: purchases (history first, then the brief's 4 rows) ---------- */
+const purchaseHistory = [
+  ['2026-10-03', 'P001', 'S01', 200, 2480], ['2026-10-05', 'P002', 'S03', 40, 11900], ['2026-10-09', 'P003', 'S03', 10, 45200],
+  ['2026-10-12', 'P004', 'S02', 15, 24800], ['2026-10-15', 'P005', 'S01', 60, 6750], ['2026-10-18', 'P006', 'S02', 30, 18600],
+  ['2026-10-22', 'P007', 'S01', 80, 8000], ['2026-10-26', 'P008', 'S03', 12, 31800], ['2026-10-29', 'P009', 'S02', 10, 38200],
+  ['2026-11-02', 'P001', 'S02', 150, 2520], ['2026-11-04', 'P003', 'S02', 8, 44800], ['2026-11-07', 'P010', 'S03', 20, 21100],
+  ['2026-11-11', 'P002', 'S01', 50, 12100], ['2026-11-14', 'P004', 'S03', 12, 25200], ['2026-11-18', 'P006', 'S01', 25, 18400],
+  ['2026-11-20', 'P008', 'S04', 6, 42300], // +32% from Eastern Spares - early sign
+  ['2026-11-24', 'P009', 'S03', 8, 37900], ['2026-11-27', 'P007', 'S02', 50, 8050],
+  // Brief, scenario 1
+  ['2026-12-02', 'P001', 'S01', 300, 2600], ['2026-12-03', 'P002', 'S03', 40, 12500],
+  ['2026-12-04', 'P003', 'S04', 10, 68000], ['2026-12-05', 'P004', 'S02', 15, 26000],
+];
+purchaseHistory.forEach(([date, partId, supplierId, qty, unitPrice], i) =>
+  engine.addPurchase(data, { date, partId, supplierId, qty, unitPrice, branchId: 'B01', buyerId: 'U003' }, ts(date, 9 + (i % 6)))
+);
+
+/* ---------- Scenario 2: stock counts ---------- */
+const counts = [
+  ['2026-11-30', 'W01', 'P001', 420, 150, 380, 190],
+  ['2026-11-30', 'W01', 'P002', 60, 50, 52, 58],
+  ['2026-11-30', 'W02', 'P006', 40, 25, 21, 44],  // balances
+  ['2026-11-30', 'W02', 'P010', 18, 20, 12, 25],  // 1 missing of 26 -> 3.8% medium
+  ['2026-12-06', 'W01', 'P003', 12, 10, 9, 13],
+  ['2026-12-06', 'W01', 'P007', 100, 50, 40, 95], // Brief, scenario 2: 15 missing x 8,000
+  ['2026-12-06', 'W02', 'P005', 35, 0, 15, 22],   // surplus of 2 -> recording error
+];
+counts.forEach(([date, warehouseId, partId, opening, purchases, sales, actual], i) =>
+  engine.addStockCount(data, { date, warehouseId, partId, opening, purchases, sales, actual, countedBy: 'U004' }, ts(date, 16 + (i % 3)))
+);
+
+/* ---------- Scenario 3: invoices ---------- */
+// [date, salesperson, customer, items[[part, qty]], discount, approve?]
+const invoices = [
+  ['2026-11-03', 'U005', 'City Auto Garage', [['P002', 4]], 3000],
+  ['2026-11-05', 'U006', 'Metro Cab Services', [['P001', 20], ['P005', 2]], 2400],
+  ['2026-11-07', 'U007', 'Kamal Motors', [['P003', 1], ['P004', 1]], 16500, true], // 17.9%
+  ['2026-11-10', 'U008', 'Ruhuna Transport', [['P006', 2]], 2000],
+  ['2026-11-13', 'U005', 'Lakeside Auto Care', [['P008', 1], ['P001', 4]], 2700],
+  ['2026-11-16', 'U007', 'Hill Country Motors', [['P007', 3]], 1650],
+  ['2026-11-19', 'U007', 'Kamal Motors', [['P009', 1], ['P002', 2]], 17600, true], // 22%
+  ['2026-11-21', 'U006', 'City Auto Garage', [['P010', 2]], 2600],
+  ['2026-11-25', 'U008', 'Metro Cab Services', [['P004', 2]], 3200],
+  ['2026-11-28', 'U007', 'Kamal Motors', [['P008', 2]], 20000, true], // 25%
+  // Brief, scenario 3
+  ['2026-12-05', 'U005', 'Lakeside Auto Care', [['P003', 1], ['P008', 1]], 5000],  // 100,000 / 5%
+  ['2026-12-05', 'U006', 'Metro Cab Services', [['P003', 2]], 6000],               // 120,000 / 5%
+  ['2026-12-06', 'U008', 'Ruhuna Transport', [['P008', 2]], 4000],                 //  80,000 / 5%
+  ['2026-12-06', 'U007', 'Kamal Motors', [['P009', 2]], 30000],                    // 100,000 / 30% -> held
+];
+const parts = Object.fromEntries(data.parts.map((p) => [p.id, p]));
+const salesBranch = { U005: 'B01', U006: 'B01', U007: 'B02', U008: 'B03' };
+invoices.forEach(([date, sp, customer, items, discount, approve], i) => {
+  const { record } = engine.addInvoice(
+    data,
+    {
+      date,
+      salespersonId: sp,
+      branchId: salesBranch[sp],
+      customer,
+      items: items.map(([partId, qty]) => ({ partId, qty, unitPrice: parts[partId].sellingPrice })),
+      discount,
+      discountReason: discount / items.reduce((a, [p, q]) => a + parts[p].sellingPrice * q, 0) > 0.1 ? 'Loyal customer' : '',
+    },
+    ts(date, 11 + (i % 5))
+  );
+  if (approve) {
+    record.status = 'APPROVED';
+    record.approval = { by: 'U002', at: ts(date, 17), decision: 'APPROVED', note: 'Approved by phone' };
+  }
+});
+
+// Alerts for already-closed history get a realistic status.
+data.alerts
+  .filter((a) => a.createdAt < '2026-11-25' && a.severity !== 'high' && !a.key.startsWith('PEER'))
+  .forEach((a) => (a.status = 'RESOLVED'));
+
+engine.audit(data, 'U001', 'SEED', 'Database created with demo data', new Date().toISOString());
+
+fs.mkdirSync(path.dirname(out), { recursive: true });
+fs.writeFileSync(out, JSON.stringify(data, null, 2));
+console.log(
+  `Seeded ${out}\n  purchases ${data.purchases.length}, stock counts ${data.stockCounts.length}, invoices ${data.invoices.length}, alerts ${data.alerts.length}`
+);

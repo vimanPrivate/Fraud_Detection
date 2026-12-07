@@ -1,0 +1,64 @@
+.emp { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.emp li {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr) 70px 96px;
+  gap: 14px;
+  align-items: center;
+  padding: 10px 8px;
+  border-radius: 10px;
+}
+.emp li.outlier { background: var(--high-soft); }
+.who b { display: block; font-weight: 600; font-size: 13.5px; }
+.who small { color: var(--muted); font-size: 12px; }
+.rate-bar { position: relative; height: 12px; border-radius: 6px; background: var(--line); }
+.rate-bar .max,
+.rate-bar .avg { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 0 4px 4px 0; }
+.rate-bar .max {
+  background: repeating-linear-gradient(135deg, var(--line-2) 0 3px, transparent 3px 6px);
+  box-shadow: inset 0 0 0 1px var(--line-2);
+}
+.rate-bar .avg { background: var(--s-discount); box-shadow: 0 0 0 2px var(--panel); }
+.rate-bar .avg.over { background: var(--high); }
+.limit,
+.rate-bar .limit {
+  position: absolute;
+  top: -5px;
+  bottom: -5px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--ink);
+  border-radius: 1px;
+}
+.val { text-align: right; line-height: 1.2; }
+.val b { font-size: 15px; font-weight: 650; display: block; }
+.val small { color: var(--muted); font-size: 11.5px; }
+.emp li > .chip { justify-self: end; }
+.emp-legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-top: 12px; padding: 0 8px; }
+.emp-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.emp-legend i { display: inline-block; width: 14px; height: 8px; border-radius: 2px; }
+.emp-legend i.avg { background: var(--s-discount); }
+.emp-legend i.max { background: repeating-linear-gradient(135deg, var(--line-2) 0 3px, transparent 3px 6px); box-shadow: inset 0 0 0 1px var(--line-2); }
+.emp-legend i.limit { position: static; width: 2px; height: 12px; margin: 0; }
+
+.lines { display: grid; gap: 8px; }
+.line { display: grid; grid-template-columns: minmax(0, 1.6fr) 64px minmax(0, 1fr) 34px; gap: 8px; align-items: center; }
+.line.head span { font-size: 12.5px; font-weight: 550; color: var(--ink-2); }
+.line .btn.ghost { padding: 0; width: 34px; height: 34px; color: var(--muted); }
+.add { justify-self: start; }
+
+.hold {
+  display: flex;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: var(--r-md);
+  background: var(--medium-soft);
+  color: var(--ink);
+}
+.hold lucide-icon { color: var(--medium); flex: none; margin-top: 1px; }
+.hold b { font-weight: 600; display: block; }
+.hold p { color: var(--ink-2); font-size: 13px; margin-top: 2px; }
+
+@media (max-width: 760px) {
+  .emp li { grid-template-columns: 1fr 70px; }
+  .emp li .rate-bar { grid-column: 1 / -1; grid-row: 2; }
+}

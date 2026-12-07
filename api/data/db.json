@@ -1,0 +1,1429 @@
+{
+  "meta": {
+    "company": "Lanka Auto Spares (Pvt) Ltd",
+    "currency": "LKR",
+    "seededAt": "2026-12-07T03:21:50.285Z"
+  },
+  "settings": {
+    "procurement": {
+      "warnVariancePct": 10,
+      "highVariancePct": 25,
+      "zScoreLimit": 3,
+      "repeatSupplierCount": 2
+    },
+    "inventory": {
+      "tolerancePct": 2,
+      "highVariancePct": 10
+    },
+    "discount": {
+      "approvalLimitPct": 10,
+      "highDiscountPct": 20,
+      "repeatCustomerCount": 3,
+      "peerOutlierRatio": 2
+    }
+  },
+  "users": [
+    {
+      "id": "U001",
+      "username": "admin",
+      "name": "Dilani Fernando",
+      "role": "admin",
+      "title": "Finance Controller",
+      "branchId": "B01",
+      "passwordHash": "$2a$10$Oil/FdL5cJwl5DhnuvDCv.54rdQrMFCP6y3j5PgyU3JbVZoMoy0YC"
+    },
+    {
+      "id": "U002",
+      "username": "manager",
+      "name": "Ruwan Jayasinghe",
+      "role": "manager",
+      "title": "Branch Manager",
+      "branchId": "B01",
+      "passwordHash": "$2a$10$ChjihopxBY9cw4Cxwc2axeuzniTCXjSCymUdvm4GmWYI6TOB9yPQC"
+    },
+    {
+      "id": "U003",
+      "username": "buyer",
+      "name": "Chamara Silva",
+      "role": "procurement",
+      "title": "Procurement Officer",
+      "branchId": "B01",
+      "passwordHash": "$2a$10$qnWnl4LPwdnolptoQA2lTO4ZYnQzF4VqCvUX8WvZCowS11N0lvVbq"
+    },
+    {
+      "id": "U004",
+      "username": "store",
+      "name": "Sunil Bandara",
+      "role": "storekeeper",
+      "title": "Warehouse Keeper",
+      "branchId": "B01",
+      "passwordHash": "$2a$10$3xArdy6LSD4xpmXWSvsdpu6wDBF1WEniFjqWyu2lxs.7IFavcKHqm"
+    },
+    {
+      "id": "U005",
+      "username": "sales.a",
+      "name": "Nimal Perera",
+      "code": "Employee A",
+      "role": "sales",
+      "title": "Sales Representative",
+      "branchId": "B01",
+      "passwordHash": "$2a$10$thCBlMAopdQ7FwBVJZ4iwOtT0ddfIP1tnkzfhk7oWK3oaUEA9W6yy"
+    },
+    {
+      "id": "U006",
+      "username": "sales.b",
+      "name": "Ishara Gunawardena",
+      "code": "Employee B",
+      "role": "sales",
+      "title": "Sales Representative",
+      "branchId": "B01",
+      "passwordHash": "$2a$10$UTSwXMPM1XcJVL7QpMcwp..zDgubKENswgZWWNyfafjrcZpuMZNOG"
+    },
+    {
+      "id": "U007",
+      "username": "sales.c",
+      "name": "Kasun Rathnayake",
+      "code": "Employee C",
+      "role": "sales",
+      "title": "Sales Representative",
+      "branchId": "B02",
+      "passwordHash": "$2a$10$gwKJWCFH3Ht.T0B54xCzgeQgMNRm9hPvAk5grc8N5c4Spi6XpkrCG"
+    },
+    {
+      "id": "U008",
+      "username": "sales.d",
+      "name": "Tharindu Wijesekara",
+      "code": "Employee D",
+      "role": "sales",
+      "title": "Sales Representative",
+      "branchId": "B03",
+      "passwordHash": "$2a$10$nv7KOAqxI9NQcRDg8qEODe5B0Sui/B6x.1Ms5R2hjBE6CcVLVZVrO"
+    }
+  ],
+  "branches": [
+    {
+      "id": "B01",
+      "name": "Colombo"
+    },
+    {
+      "id": "B02",
+      "name": "Kandy"
+    },
+    {
+      "id": "B03",
+      "name": "Galle"
+    }
+  ],
+  "warehouses": [
+    {
+      "id": "W01",
+      "name": "Colombo Central",
+      "branchId": "B01"
+    },
+    {
+      "id": "W02",
+      "name": "Kandy Depot",
+      "branchId": "B02"
+    }
+  ],
+  "suppliers": [
+    {
+      "id": "S01",
+      "name": "Lanka Auto Imports (Pvt) Ltd",
+      "country": "Sri Lanka"
+    },
+    {
+      "id": "S02",
+      "name": "Asia Parts Trading",
+      "country": "Singapore"
+    },
+    {
+      "id": "S03",
+      "name": "Prime Motor Components",
+      "country": "Japan"
+    },
+    {
+      "id": "S04",
+      "name": "Eastern Spares & Co",
+      "country": "India"
+    }
+  ],
+  "parts": [
+    {
+      "id": "P001",
+      "sku": "OF-1102",
+      "name": "Oil filter",
+      "category": "Engine",
+      "normalPrice": 2500,
+      "sellingPrice": 3500
+    },
+    {
+      "id": "P002",
+      "sku": "BP-2210",
+      "name": "Brake pads",
+      "category": "Brakes",
+      "normalPrice": 12000,
+      "sellingPrice": 15000
+    },
+    {
+      "id": "P003",
+      "sku": "AL-4500",
+      "name": "Alternator",
+      "category": "Electrical",
+      "normalPrice": 45000,
+      "sellingPrice": 60000
+    },
+    {
+      "id": "P004",
+      "sku": "FP-2500",
+      "name": "Fuel pump",
+      "category": "Fuel system",
+      "normalPrice": 25000,
+      "sellingPrice": 32000
+    },
+    {
+      "id": "P005",
+      "sku": "SP-0680",
+      "name": "Spark plug set",
+      "category": "Engine",
+      "normalPrice": 6800,
+      "sellingPrice": 9000
+    },
+    {
+      "id": "P006",
+      "sku": "SA-1850",
+      "name": "Shock absorber",
+      "category": "Suspension",
+      "normalPrice": 18500,
+      "sellingPrice": 24000
+    },
+    {
+      "id": "P007",
+      "sku": "TB-0800",
+      "name": "Timing belt kit",
+      "category": "Engine",
+      "normalPrice": 8000,
+      "sellingPrice": 11000
+    },
+    {
+      "id": "P008",
+      "sku": "RD-3200",
+      "name": "Radiator",
+      "category": "Cooling",
+      "normalPrice": 32000,
+      "sellingPrice": 40000
+    },
+    {
+      "id": "P009",
+      "sku": "CK-3800",
+      "name": "Clutch kit",
+      "category": "Transmission",
+      "normalPrice": 38000,
+      "sellingPrice": 50000
+    },
+    {
+      "id": "P010",
+      "sku": "HL-2100",
+      "name": "Headlamp assembly",
+      "category": "Electrical",
+      "normalPrice": 21000,
+      "sellingPrice": 26000
+    }
+  ],
+  "purchases": [
+    {
+      "id": "PO-0001",
+      "date": "2026-10-03",
+      "partId": "P001",
+      "supplierId": "S01",
+      "branchId": "B01",
+      "buyerId": "U003",
+      "qty": 200,
+      "unitPrice": 2480,
+      "createdAt": "2026-10-03T09:15:00.000Z",
+      "total": 496000,
+      "evaluation": {
+        "normalPrice": 2500,
+        "variancePct": -0.8,
+        "overpayment": 0,
+        "zScore": 0,
+        "risk": "ok"
+      }
+    },
+    {
+      "id": "PO-0002",
+      "date": "2026-10-05",
+      "partId": "P002",
+      "supplierId": "S03",
+      "branchId": "B01",
+      "buyerId": "U003",
+      "qty": 40,
+      "unitPrice": 11900,
+      "createdAt": "2026-10-05T10:15:00.000Z",
+      "total": 476000,
+      "evaluation": {
+        "normalPrice": 12000,
+        "variancePct": -0.8,
+        "overpayment": 0,
+        "zScore": 0,
+        "risk": "ok"
+      }
+    },
+    {
+      "id": "PO-0003",
+      "date": "2026-10-09",
+      "partId": "P003",
+      "supplierId": "S03",
+      "branchId": "B01",
+      "buyerId": "U003",
+      "qty": 10,
+      "unitPrice": 45200,
+      "createdAt": "2026-10-09T11:15:00.000Z",
+      "total": 452000,
+      "evaluation": {
+        "normalPrice": 45000,
+        "variancePct": 0.4,
+        "overpayment": 2000,
+        "zScore": 0,
+        "risk": "ok"
+      }
+    },
+    {
+      "id": "PO-0004",
+      "date": "2026-10-12",
+      "partId": "P004",
+      "supplierId": "S02",
+      "branchId": "B01",
+      "buyerId": "U003",
+      "qty": 15,
+      "unitPrice": 24800,
+      "createdAt": "2026-10-12T12:15:00.000Z",
+      "total": 372000,
+      "evaluation": {
+        "normalPrice": 25000,
+        "variancePct": -0.8,
+        "overpayment": 0,
+        "zScore": 0,
+        "risk": "ok"
+      }
+    },
+    {
+      "id": "PO-0005",
+      "date": "2026-10-15",
+      "partId": "P005",
+      "supplierId": "S01",
+      "branchId": "B01",
+      "buyerId": "U003",
+      "qty": 60,
+      "unitPrice": 6750,
+      "createdAt": "2026-10-15T13:15:00.000Z",
+      "total": 405000,
+      "evaluation": {
+        "normalPrice": 6800,
+        "variancePct": -0.7,
+        "overpayment": 0,
+        "zScore": 0,
+        "risk": "ok"
+      }
+    },
+    {
+      "id": "PO-0006",
+      "date": "2026-10-18",
+      "partId": "P006",
+      "supplierId": "S02",
+      "branchId": "B01",
+      "buyerId": "U003",
+      "qty": 30,
+      "unitPrice": 18600,
+      "createdAt": "2026-10-18T14:15:00.000Z",
+      "total": 558000,
+      "evaluation": {
+        "normalPrice": 18500,
+        "variancePct": 0.5,
+        "overpayment": 3000,
+        "zScore": 0,
+        "risk": "ok"
+      }
+    },
+    {
+      "id": "PO-0007",
+      "date": "2026-10-22",
+      "partId": "P007",
+      "supplierId": "S01",
+      "branchId": "B01",
+      "buyerId": "U003",
+      "qty": 80,
+      "unitPrice": 8000,
+      "createdAt": "2026-10-22T09:15:00.000Z",
+      "total": 640000,
+      "evaluation": {
+        "normalPrice": 8000,
+        "variancePct": 0,
+        "overpayment": 0,
+        "zScore": 0,
+        "risk": "ok"
+      }
+    },
+    {
+      "id": "PO-0008",
+      "date": "2026-10-26",
+      "partId": "P008",
+      "supplierId": "S03",
+      "branchId": "B01",
+      "buyerId": "U003",
+      "qty": 12,
+      "unitPrice": 31800,
+      "createdAt": "2026-10-26T10:15:00.000Z",
+      "total": 381600,
+      "evaluation": {
+        "normalPrice": 32000,
+        "variancePct": -0.6,
+        "overpayment": 0,
+        "zScore": 0,
+        "risk": "ok"
+      }
+    },
+    {
+      "id": "PO-0009",
+      "date": "2026-10-29",
+      "partId": "P009",
+      "supplierId": "S02",
+      "branchId": "B01",
+      "buyerId": "U003",
+      "qty": 10,
+      "unitPrice": 38200,
+      "createdAt": "2026-10-29T11:15:00.000Z",
+      "total": 382000,
+      "evaluation": {
+        "normalPrice": 38000,
+        "variancePct": 0.5,
+        "overpayment": 2000,
+        "zScore": 0,
+        "risk": "ok"
+      }
+    },
+    {
+      "id": "PO-0010",
+      "date": "2026-11-02",
+      "partId": "P001",
+      "supplierId": "S02",
+      "branchId": "B01",
+      "buyerId": "U003",
+      "qty": 150,
+      "unitPrice": 2520,
+      "createdAt": "2026-11-02T12:15:00.000Z",
+      "total": 378000,
+      "evaluation": {
+        "normalPrice": 2500,
+        "variancePct": 0.8,
+        "overpayment": 3000,
+        "zScore": 0,
+        "risk": "ok"
+      }
+    },
+    {
+      "id": "PO-0011",
+      "date": "2026-11-04",
+      "partId": "P003",
+      "supplierId": "S02",
+      "branchId": "B01",
+      "buyerId": "U003",
+      "qty": 8,
+      "unitPrice": 44800,
+      "createdAt": "2026-11-04T13:15:00.000Z",
+      "total": 358400,
+      "evaluation": {
+        "normalPrice": 45000,
+        "variancePct": -0.4,
+        "overpayment": 0,
+        "zScore": 0,
+        "risk": "ok"
+      }
+    },
+    {
+      "id": "PO-0012",
+      "date": "2026-11-07",
+      "partId": "P010",
+      "supplierId": "S03",
+      "branchId": "B01",
+      "buyerId": "U003",
+      "qty": 20,
+      "unitPrice": 21100,
+      "createdAt": "2026-11-07T14:15:00.000Z",
+      "total": 422000,
+      "evaluation": {
+        "normalPrice": 21000,
+        "variancePct": 0.5,
+        "overpayment": 2000,
+        "zScore": 0,
+        "risk": "ok"
+      }
+    },
+    {
+      "id": "PO-0013",
+      "date": "2026-11-11",
+      "partId": "P002",
+      "supplierId": "S01",
+      "branchId": "B01",
+      "buyerId": "U003",
+      "qty": 50,
+      "unitPrice": 12100,
+      "createdAt": "2026-11-11T09:15:00.000Z",
+      "total": 605000,
+      "evaluation": {
+        "normalPrice": 12000,
+        "variancePct": 0.8,
+        "overpayment": 5000,
+        "zScore": 0,
+        "risk": "ok"
+      }
+    },
+    {
+      "id": "PO-0014",
+      "date": "2026-11-14",
+      "partId": "P004",
+      "supplierId": "S03",
+      "branchId": "B01",
+      "buyerId": "U003",
+      "qty": 12,
+      "unitPrice": 25200,
+      "createdAt": "2026-11-14T10:15:00.000Z",
+      "total": 302400,
+      "evaluation": {
+        "normalPrice": 25000,
+        "variancePct": 0.8,
+        "overpayment": 2400,
+        "zScore": 0,
+        "risk": "ok"
+      }
+    },
+    {
+      "id": "PO-0015",
+      "date": "2026-11-18",
+      "partId": "P006",
+      "supplierId": "S01",
+      "branchId": "B01",
+      "buyerId": "U003",
+      "qty": 25,
+      "unitPrice": 18400,
+      "createdAt": "2026-11-18T11:15:00.000Z",
+      "total": 460000,
+      "evaluation": {
+        "normalPrice": 18500,
+        "variancePct": -0.5,
+        "overpayment": 0,
+        "zScore": 0,
+        "risk": "ok"
+      }
+    },
+    {
+      "id": "PO-0016",
+      "date": "2026-11-20",
+      "partId": "P008",
+      "supplierId": "S04",
+      "branchId": "B01",
+      "buyerId": "U003",
+      "qty": 6,
+      "unitPrice": 42300,
+      "createdAt": "2026-11-20T12:15:00.000Z",
+      "total": 253800,
+      "evaluation": {
+        "normalPrice": 32000,
+        "variancePct": 32.2,
+        "overpayment": 61800,
+        "zScore": 0,
+        "risk": "high"
+      }
+    },
+    {
+      "id": "PO-0017",
+      "date": "2026-11-24",
+      "partId": "P009",
+      "supplierId": "S03",
+      "branchId": "B01",
+      "buyerId": "U003",
+      "qty": 8,
+      "unitPrice": 37900,
+      "createdAt": "2026-11-24T13:15:00.000Z",
+      "total": 303200,
+      "evaluation": {
+        "normalPrice": 38000,
+        "variancePct": -0.3,
+        "overpayment": 0,
+        "zScore": 0,
+        "risk": "ok"
+      }
+    },
+    {
+      "id": "PO-0018",
+      "date": "2026-11-27",
+      "partId": "P007",
+      "supplierId": "S02",
+      "branchId": "B01",
+      "buyerId": "U003",
+      "qty": 50,
+      "unitPrice": 8050,
+      "createdAt": "2026-11-27T14:15:00.000Z",
+      "total": 402500,
+      "evaluation": {
+        "normalPrice": 8000,
+        "variancePct": 0.6,
+        "overpayment": 2500,
+        "zScore": 0,
+        "risk": "ok"
+      }
+    },
+    {
+      "id": "PO-0019",
+      "date": "2026-12-02",
+      "partId": "P001",
+      "supplierId": "S01",
+      "branchId": "B01",
+      "buyerId": "U003",
+      "qty": 300,
+      "unitPrice": 2600,
+      "createdAt": "2026-12-02T09:15:00.000Z",
+      "total": 780000,
+      "evaluation": {
+        "normalPrice": 2500,
+        "variancePct": 4,
+        "overpayment": 30000,
+        "zScore": 0,
+        "risk": "ok"
+      }
+    },
+    {
+      "id": "PO-0020",
+      "date": "2026-12-03",
+      "partId": "P002",
+      "supplierId": "S03",
+      "branchId": "B01",
+      "buyerId": "U003",
+      "qty": 40,
+      "unitPrice": 12500,
+      "createdAt": "2026-12-03T10:15:00.000Z",
+      "total": 500000,
+      "evaluation": {
+        "normalPrice": 12000,
+        "variancePct": 4.2,
+        "overpayment": 20000,
+        "zScore": 0,
+        "risk": "ok"
+      }
+    },
+    {
+      "id": "PO-0021",
+      "date": "2026-12-04",
+      "partId": "P003",
+      "supplierId": "S04",
+      "branchId": "B01",
+      "buyerId": "U003",
+      "qty": 10,
+      "unitPrice": 68000,
+      "createdAt": "2026-12-04T11:15:00.000Z",
+      "total": 680000,
+      "evaluation": {
+        "normalPrice": 45000,
+        "variancePct": 51.1,
+        "overpayment": 230000,
+        "zScore": 0,
+        "risk": "high"
+      }
+    },
+    {
+      "id": "PO-0022",
+      "date": "2026-12-05",
+      "partId": "P004",
+      "supplierId": "S02",
+      "branchId": "B01",
+      "buyerId": "U003",
+      "qty": 15,
+      "unitPrice": 26000,
+      "createdAt": "2026-12-05T12:15:00.000Z",
+      "total": 390000,
+      "evaluation": {
+        "normalPrice": 25000,
+        "variancePct": 4,
+        "overpayment": 15000,
+        "zScore": 0,
+        "risk": "ok"
+      }
+    }
+  ],
+  "stockCounts": [
+    {
+      "id": "SC-0001",
+      "date": "2026-11-30",
+      "warehouseId": "W01",
+      "partId": "P001",
+      "opening": 420,
+      "purchases": 150,
+      "sales": 380,
+      "actual": 190,
+      "countedBy": "U004",
+      "createdAt": "2026-11-30T16:15:00.000Z",
+      "evaluation": {
+        "unitCost": 2500,
+        "expected": 190,
+        "variance": 0,
+        "variancePct": 0,
+        "loss": 0,
+        "risk": "ok"
+      }
+    },
+    {
+      "id": "SC-0002",
+      "date": "2026-11-30",
+      "warehouseId": "W01",
+      "partId": "P002",
+      "opening": 60,
+      "purchases": 50,
+      "sales": 52,
+      "actual": 58,
+      "countedBy": "U004",
+      "createdAt": "2026-11-30T17:15:00.000Z",
+      "evaluation": {
+        "unitCost": 12000,
+        "expected": 58,
+        "variance": 0,
+        "variancePct": 0,
+        "loss": 0,
+        "risk": "ok"
+      }
+    },
+    {
+      "id": "SC-0003",
+      "date": "2026-11-30",
+      "warehouseId": "W02",
+      "partId": "P006",
+      "opening": 40,
+      "purchases": 25,
+      "sales": 21,
+      "actual": 44,
+      "countedBy": "U004",
+      "createdAt": "2026-11-30T18:15:00.000Z",
+      "evaluation": {
+        "unitCost": 18500,
+        "expected": 44,
+        "variance": 0,
+        "variancePct": 0,
+        "loss": 0,
+        "risk": "ok"
+      }
+    },
+    {
+      "id": "SC-0004",
+      "date": "2026-11-30",
+      "warehouseId": "W02",
+      "partId": "P010",
+      "opening": 18,
+      "purchases": 20,
+      "sales": 12,
+      "actual": 25,
+      "countedBy": "U004",
+      "createdAt": "2026-11-30T16:15:00.000Z",
+      "evaluation": {
+        "unitCost": 21000,
+        "expected": 26,
+        "variance": 1,
+        "variancePct": 3.8,
+        "loss": 21000,
+        "risk": "medium"
+      }
+    },
+    {
+      "id": "SC-0005",
+      "date": "2026-12-06",
+      "warehouseId": "W01",
+      "partId": "P003",
+      "opening": 12,
+      "purchases": 10,
+      "sales": 9,
+      "actual": 13,
+      "countedBy": "U004",
+      "createdAt": "2026-12-06T17:15:00.000Z",
+      "evaluation": {
+        "unitCost": 45000,
+        "expected": 13,
+        "variance": 0,
+        "variancePct": 0,
+        "loss": 0,
+        "risk": "ok"
+      }
+    },
+    {
+      "id": "SC-0006",
+      "date": "2026-12-06",
+      "warehouseId": "W01",
+      "partId": "P007",
+      "opening": 100,
+      "purchases": 50,
+      "sales": 40,
+      "actual": 95,
+      "countedBy": "U004",
+      "createdAt": "2026-12-06T18:15:00.000Z",
+      "evaluation": {
+        "unitCost": 8000,
+        "expected": 110,
+        "variance": 15,
+        "variancePct": 13.6,
+        "loss": 120000,
+        "risk": "high"
+      }
+    },
+    {
+      "id": "SC-0007",
+      "date": "2026-12-06",
+      "warehouseId": "W02",
+      "partId": "P005",
+      "opening": 35,
+      "purchases": 0,
+      "sales": 15,
+      "actual": 22,
+      "countedBy": "U004",
+      "createdAt": "2026-12-06T16:15:00.000Z",
+      "evaluation": {
+        "unitCost": 6800,
+        "expected": 20,
+        "variance": -2,
+        "variancePct": -10,
+        "loss": 0,
+        "risk": "low"
+      }
+    }
+  ],
+  "invoices": [
+    {
+      "id": "IN-0001",
+      "number": "INV-0001",
+      "date": "2026-11-03",
+      "branchId": "B01",
+      "salespersonId": "U005",
+      "customer": "City Auto Garage",
+      "items": [
+        {
+          "partId": "P002",
+          "qty": 4,
+          "unitPrice": 15000
+        }
+      ],
+      "discount": 3000,
+      "discountReason": "",
+      "createdAt": "2026-11-03T11:15:00.000Z",
+      "evaluation": {
+        "gross": 60000,
+        "net": 57000,
+        "discountRate": 5,
+        "needsApproval": false,
+        "excessDiscount": 0,
+        "risk": "ok"
+      },
+      "status": "COMPLETED",
+      "approval": null
+    },
+    {
+      "id": "IN-0002",
+      "number": "INV-0002",
+      "date": "2026-11-05",
+      "branchId": "B01",
+      "salespersonId": "U006",
+      "customer": "Metro Cab Services",
+      "items": [
+        {
+          "partId": "P001",
+          "qty": 20,
+          "unitPrice": 3500
+        },
+        {
+          "partId": "P005",
+          "qty": 2,
+          "unitPrice": 9000
+        }
+      ],
+      "discount": 2400,
+      "discountReason": "",
+      "createdAt": "2026-11-05T12:15:00.000Z",
+      "evaluation": {
+        "gross": 88000,
+        "net": 85600,
+        "discountRate": 2.7,
+        "needsApproval": false,
+        "excessDiscount": 0,
+        "risk": "ok"
+      },
+      "status": "COMPLETED",
+      "approval": null
+    },
+    {
+      "id": "IN-0003",
+      "number": "INV-0003",
+      "date": "2026-11-07",
+      "branchId": "B02",
+      "salespersonId": "U007",
+      "customer": "Kamal Motors",
+      "items": [
+        {
+          "partId": "P003",
+          "qty": 1,
+          "unitPrice": 60000
+        },
+        {
+          "partId": "P004",
+          "qty": 1,
+          "unitPrice": 32000
+        }
+      ],
+      "discount": 16500,
+      "discountReason": "Loyal customer",
+      "createdAt": "2026-11-07T13:15:00.000Z",
+      "evaluation": {
+        "gross": 92000,
+        "net": 75500,
+        "discountRate": 17.9,
+        "needsApproval": true,
+        "excessDiscount": 7300,
+        "risk": "medium"
+      },
+      "status": "APPROVED",
+      "approval": {
+        "by": "U002",
+        "at": "2026-11-07T17:15:00.000Z",
+        "decision": "APPROVED",
+        "note": "Approved by phone"
+      }
+    },
+    {
+      "id": "IN-0004",
+      "number": "INV-0004",
+      "date": "2026-11-10",
+      "branchId": "B03",
+      "salespersonId": "U008",
+      "customer": "Ruhuna Transport",
+      "items": [
+        {
+          "partId": "P006",
+          "qty": 2,
+          "unitPrice": 24000
+        }
+      ],
+      "discount": 2000,
+      "discountReason": "",
+      "createdAt": "2026-11-10T14:15:00.000Z",
+      "evaluation": {
+        "gross": 48000,
+        "net": 46000,
+        "discountRate": 4.2,
+        "needsApproval": false,
+        "excessDiscount": 0,
+        "risk": "ok"
+      },
+      "status": "COMPLETED",
+      "approval": null
+    },
+    {
+      "id": "IN-0005",
+      "number": "INV-0005",
+      "date": "2026-11-13",
+      "branchId": "B01",
+      "salespersonId": "U005",
+      "customer": "Lakeside Auto Care",
+      "items": [
+        {
+          "partId": "P008",
+          "qty": 1,
+          "unitPrice": 40000
+        },
+        {
+          "partId": "P001",
+          "qty": 4,
+          "unitPrice": 3500
+        }
+      ],
+      "discount": 2700,
+      "discountReason": "",
+      "createdAt": "2026-11-13T15:15:00.000Z",
+      "evaluation": {
+        "gross": 54000,
+        "net": 51300,
+        "discountRate": 5,
+        "needsApproval": false,
+        "excessDiscount": 0,
+        "risk": "ok"
+      },
+      "status": "COMPLETED",
+      "approval": null
+    },
+    {
+      "id": "IN-0006",
+      "number": "INV-0006",
+      "date": "2026-11-16",
+      "branchId": "B02",
+      "salespersonId": "U007",
+      "customer": "Hill Country Motors",
+      "items": [
+        {
+          "partId": "P007",
+          "qty": 3,
+          "unitPrice": 11000
+        }
+      ],
+      "discount": 1650,
+      "discountReason": "",
+      "createdAt": "2026-11-16T11:15:00.000Z",
+      "evaluation": {
+        "gross": 33000,
+        "net": 31350,
+        "discountRate": 5,
+        "needsApproval": false,
+        "excessDiscount": 0,
+        "risk": "ok"
+      },
+      "status": "COMPLETED",
+      "approval": null
+    },
+    {
+      "id": "IN-0007",
+      "number": "INV-0007",
+      "date": "2026-11-19",
+      "branchId": "B02",
+      "salespersonId": "U007",
+      "customer": "Kamal Motors",
+      "items": [
+        {
+          "partId": "P009",
+          "qty": 1,
+          "unitPrice": 50000
+        },
+        {
+          "partId": "P002",
+          "qty": 2,
+          "unitPrice": 15000
+        }
+      ],
+      "discount": 17600,
+      "discountReason": "Loyal customer",
+      "createdAt": "2026-11-19T12:15:00.000Z",
+      "evaluation": {
+        "gross": 80000,
+        "net": 62400,
+        "discountRate": 22,
+        "needsApproval": true,
+        "excessDiscount": 9600,
+        "risk": "high"
+      },
+      "status": "APPROVED",
+      "approval": {
+        "by": "U002",
+        "at": "2026-11-19T17:15:00.000Z",
+        "decision": "APPROVED",
+        "note": "Approved by phone"
+      }
+    },
+    {
+      "id": "IN-0008",
+      "number": "INV-0008",
+      "date": "2026-11-21",
+      "branchId": "B01",
+      "salespersonId": "U006",
+      "customer": "City Auto Garage",
+      "items": [
+        {
+          "partId": "P010",
+          "qty": 2,
+          "unitPrice": 26000
+        }
+      ],
+      "discount": 2600,
+      "discountReason": "",
+      "createdAt": "2026-11-21T13:15:00.000Z",
+      "evaluation": {
+        "gross": 52000,
+        "net": 49400,
+        "discountRate": 5,
+        "needsApproval": false,
+        "excessDiscount": 0,
+        "risk": "ok"
+      },
+      "status": "COMPLETED",
+      "approval": null
+    },
+    {
+      "id": "IN-0009",
+      "number": "INV-0009",
+      "date": "2026-11-25",
+      "branchId": "B03",
+      "salespersonId": "U008",
+      "customer": "Metro Cab Services",
+      "items": [
+        {
+          "partId": "P004",
+          "qty": 2,
+          "unitPrice": 32000
+        }
+      ],
+      "discount": 3200,
+      "discountReason": "",
+      "createdAt": "2026-11-25T14:15:00.000Z",
+      "evaluation": {
+        "gross": 64000,
+        "net": 60800,
+        "discountRate": 5,
+        "needsApproval": false,
+        "excessDiscount": 0,
+        "risk": "ok"
+      },
+      "status": "COMPLETED",
+      "approval": null
+    },
+    {
+      "id": "IN-0010",
+      "number": "INV-0010",
+      "date": "2026-11-28",
+      "branchId": "B02",
+      "salespersonId": "U007",
+      "customer": "Kamal Motors",
+      "items": [
+        {
+          "partId": "P008",
+          "qty": 2,
+          "unitPrice": 40000
+        }
+      ],
+      "discount": 20000,
+      "discountReason": "Loyal customer",
+      "createdAt": "2026-11-28T15:15:00.000Z",
+      "evaluation": {
+        "gross": 80000,
+        "net": 60000,
+        "discountRate": 25,
+        "needsApproval": true,
+        "excessDiscount": 12000,
+        "risk": "high"
+      },
+      "status": "APPROVED",
+      "approval": {
+        "by": "U002",
+        "at": "2026-11-28T17:15:00.000Z",
+        "decision": "APPROVED",
+        "note": "Approved by phone"
+      }
+    },
+    {
+      "id": "IN-0011",
+      "number": "INV-0011",
+      "date": "2026-12-05",
+      "branchId": "B01",
+      "salespersonId": "U005",
+      "customer": "Lakeside Auto Care",
+      "items": [
+        {
+          "partId": "P003",
+          "qty": 1,
+          "unitPrice": 60000
+        },
+        {
+          "partId": "P008",
+          "qty": 1,
+          "unitPrice": 40000
+        }
+      ],
+      "discount": 5000,
+      "discountReason": "",
+      "createdAt": "2026-12-05T11:15:00.000Z",
+      "evaluation": {
+        "gross": 100000,
+        "net": 95000,
+        "discountRate": 5,
+        "needsApproval": false,
+        "excessDiscount": 0,
+        "risk": "ok"
+      },
+      "status": "COMPLETED",
+      "approval": null
+    },
+    {
+      "id": "IN-0012",
+      "number": "INV-0012",
+      "date": "2026-12-05",
+      "branchId": "B01",
+      "salespersonId": "U006",
+      "customer": "Metro Cab Services",
+      "items": [
+        {
+          "partId": "P003",
+          "qty": 2,
+          "unitPrice": 60000
+        }
+      ],
+      "discount": 6000,
+      "discountReason": "",
+      "createdAt": "2026-12-05T12:15:00.000Z",
+      "evaluation": {
+        "gross": 120000,
+        "net": 114000,
+        "discountRate": 5,
+        "needsApproval": false,
+        "excessDiscount": 0,
+        "risk": "ok"
+      },
+      "status": "COMPLETED",
+      "approval": null
+    },
+    {
+      "id": "IN-0013",
+      "number": "INV-0013",
+      "date": "2026-12-06",
+      "branchId": "B03",
+      "salespersonId": "U008",
+      "customer": "Ruhuna Transport",
+      "items": [
+        {
+          "partId": "P008",
+          "qty": 2,
+          "unitPrice": 40000
+        }
+      ],
+      "discount": 4000,
+      "discountReason": "",
+      "createdAt": "2026-12-06T13:15:00.000Z",
+      "evaluation": {
+        "gross": 80000,
+        "net": 76000,
+        "discountRate": 5,
+        "needsApproval": false,
+        "excessDiscount": 0,
+        "risk": "ok"
+      },
+      "status": "COMPLETED",
+      "approval": null
+    },
+    {
+      "id": "IN-0014",
+      "number": "INV-0014",
+      "date": "2026-12-06",
+      "branchId": "B02",
+      "salespersonId": "U007",
+      "customer": "Kamal Motors",
+      "items": [
+        {
+          "partId": "P009",
+          "qty": 2,
+          "unitPrice": 50000
+        }
+      ],
+      "discount": 30000,
+      "discountReason": "Loyal customer",
+      "createdAt": "2026-12-06T14:15:00.000Z",
+      "evaluation": {
+        "gross": 100000,
+        "net": 70000,
+        "discountRate": 30,
+        "needsApproval": true,
+        "excessDiscount": 20000,
+        "risk": "high"
+      },
+      "status": "PENDING_APPROVAL",
+      "approval": null
+    }
+  ],
+  "alerts": [
+    {
+      "id": "AL-0001",
+      "scenario": "PROCUREMENT",
+      "severity": "high",
+      "title": "Radiator bought 32.2% above normal price",
+      "detail": "Chamara Silva paid Rs. 42,300 per unit to Eastern Spares & Co against a normal price of Rs. 32,000. Overpayment on 6 unit(s): Rs. 61,800.",
+      "refType": "purchase",
+      "refId": "PO-0016",
+      "amountAtRisk": 61800,
+      "subjectUserId": "U003",
+      "key": "PRICE:PO-0016",
+      "status": "OPEN",
+      "createdAt": "2026-11-20T12:15:00.000Z",
+      "updatedAt": "2026-11-20T12:15:00.000Z",
+      "notes": []
+    },
+    {
+      "id": "AL-0002",
+      "scenario": "PROCUREMENT",
+      "severity": "high",
+      "title": "Alternator bought 51.1% above normal price",
+      "detail": "Chamara Silva paid Rs. 68,000 per unit to Eastern Spares & Co against a normal price of Rs. 45,000. Overpayment on 10 unit(s): Rs. 230,000.",
+      "refType": "purchase",
+      "refId": "PO-0021",
+      "amountAtRisk": 230000,
+      "subjectUserId": "U003",
+      "key": "PRICE:PO-0021",
+      "status": "OPEN",
+      "createdAt": "2026-12-04T11:15:00.000Z",
+      "updatedAt": "2026-12-04T11:15:00.000Z",
+      "notes": []
+    },
+    {
+      "id": "AL-0003",
+      "scenario": "PROCUREMENT",
+      "severity": "high",
+      "title": "Repeated overpricing: Chamara Silva ↔ Eastern Spares & Co",
+      "detail": "2 flagged purchases between this buyer and supplier. Total overpayment Rs. 291,800. Possible kickback arrangement.",
+      "refType": "supplier",
+      "refId": "S04",
+      "amountAtRisk": 0,
+      "subjectUserId": "U003",
+      "key": "SUPPLIER-PATTERN:U003:S04",
+      "status": "OPEN",
+      "createdAt": "2026-12-04T11:15:00.000Z",
+      "updatedAt": "2026-12-04T11:15:00.000Z",
+      "notes": []
+    },
+    {
+      "id": "AL-0004",
+      "scenario": "INVENTORY",
+      "severity": "medium",
+      "title": "1 × Headlamp assembly missing at Kandy Depot",
+      "detail": "Expected 18 + 20 − 12 = 26 units, counted 25. Loss: 1 × Rs. 21,000 = Rs. 21,000.",
+      "refType": "stockCount",
+      "refId": "SC-0004",
+      "amountAtRisk": 21000,
+      "key": "STOCK:SC-0004",
+      "status": "OPEN",
+      "createdAt": "2026-11-30T16:15:00.000Z",
+      "updatedAt": "2026-11-30T16:15:00.000Z",
+      "notes": []
+    },
+    {
+      "id": "AL-0005",
+      "scenario": "INVENTORY",
+      "severity": "high",
+      "title": "15 × Timing belt kit missing at Colombo Central",
+      "detail": "Expected 100 + 50 − 40 = 110 units, counted 95. Loss: 15 × Rs. 8,000 = Rs. 120,000.",
+      "refType": "stockCount",
+      "refId": "SC-0006",
+      "amountAtRisk": 120000,
+      "key": "STOCK:SC-0006",
+      "status": "OPEN",
+      "createdAt": "2026-12-06T18:15:00.000Z",
+      "updatedAt": "2026-12-06T18:15:00.000Z",
+      "notes": []
+    },
+    {
+      "id": "AL-0006",
+      "scenario": "INVENTORY",
+      "severity": "low",
+      "title": "Stock surplus of 2 × Spark plug set at Kandy Depot",
+      "detail": "Physical count is higher than records (expected 20, counted 22). Likely an unrecorded purchase or a sale entered twice.",
+      "refType": "stockCount",
+      "refId": "SC-0007",
+      "amountAtRisk": 0,
+      "key": "STOCK:SC-0007",
+      "status": "OPEN",
+      "createdAt": "2026-12-06T16:15:00.000Z",
+      "updatedAt": "2026-12-06T16:15:00.000Z",
+      "notes": []
+    },
+    {
+      "id": "AL-0007",
+      "scenario": "DISCOUNT",
+      "severity": "medium",
+      "title": "17.9% discount by Kasun Rathnayake on INV-0003",
+      "detail": "Rs. 16,500 off Rs. 92,000 for Kamal Motors. Policy limit is 10% without manager approval; Rs. 7,300 is above the limit.",
+      "refType": "invoice",
+      "refId": "IN-0003",
+      "amountAtRisk": 7300,
+      "subjectUserId": "U007",
+      "key": "DISCOUNT:IN-0003",
+      "status": "RESOLVED",
+      "createdAt": "2026-11-07T13:15:00.000Z",
+      "updatedAt": "2026-11-07T13:15:00.000Z",
+      "notes": []
+    },
+    {
+      "id": "AL-0008",
+      "scenario": "DISCOUNT",
+      "severity": "medium",
+      "title": "Kasun Rathnayake discounts 4.8× more than peers",
+      "detail": "Average discount 22.3% across 5 invoices vs a peer average of 4.6%.",
+      "refType": "employee",
+      "refId": "U007",
+      "amountAtRisk": 0,
+      "subjectUserId": "U007",
+      "key": "PEER-OUTLIER:U007",
+      "status": "OPEN",
+      "createdAt": "2026-11-07T13:15:00.000Z",
+      "updatedAt": "2026-12-06T14:15:00.000Z",
+      "notes": []
+    },
+    {
+      "id": "AL-0009",
+      "scenario": "DISCOUNT",
+      "severity": "high",
+      "title": "22% discount by Kasun Rathnayake on INV-0007",
+      "detail": "Rs. 17,600 off Rs. 80,000 for Kamal Motors. Policy limit is 10% without manager approval; Rs. 9,600 is above the limit.",
+      "refType": "invoice",
+      "refId": "IN-0007",
+      "amountAtRisk": 9600,
+      "subjectUserId": "U007",
+      "key": "DISCOUNT:IN-0007",
+      "status": "OPEN",
+      "createdAt": "2026-11-19T12:15:00.000Z",
+      "updatedAt": "2026-11-19T12:15:00.000Z",
+      "notes": []
+    },
+    {
+      "id": "AL-0010",
+      "scenario": "DISCOUNT",
+      "severity": "high",
+      "title": "25% discount by Kasun Rathnayake on INV-0010",
+      "detail": "Rs. 20,000 off Rs. 80,000 for Kamal Motors. Policy limit is 10% without manager approval; Rs. 12,000 is above the limit.",
+      "refType": "invoice",
+      "refId": "IN-0010",
+      "amountAtRisk": 12000,
+      "subjectUserId": "U007",
+      "key": "DISCOUNT:IN-0010",
+      "status": "OPEN",
+      "createdAt": "2026-11-28T15:15:00.000Z",
+      "updatedAt": "2026-11-28T15:15:00.000Z",
+      "notes": []
+    },
+    {
+      "id": "AL-0011",
+      "scenario": "DISCOUNT",
+      "severity": "high",
+      "title": "Kasun Rathnayake keeps giving Kamal Motors high discounts",
+      "detail": "4 invoices to this customer above the 10% limit, totalling Rs. 84,100 in discounts. Check for a personal relationship with the customer.",
+      "refType": "customer",
+      "refId": "Kamal Motors",
+      "amountAtRisk": 0,
+      "subjectUserId": "U007",
+      "key": "REPEAT-CUSTOMER:U007:Kamal Motors",
+      "status": "OPEN",
+      "createdAt": "2026-11-28T15:15:00.000Z",
+      "updatedAt": "2026-12-06T14:15:00.000Z",
+      "notes": []
+    },
+    {
+      "id": "AL-0012",
+      "scenario": "DISCOUNT",
+      "severity": "high",
+      "title": "30% discount by Kasun Rathnayake on INV-0014",
+      "detail": "Rs. 30,000 off Rs. 100,000 for Kamal Motors. Policy limit is 10% without manager approval; Rs. 20,000 is above the limit.",
+      "refType": "invoice",
+      "refId": "IN-0014",
+      "amountAtRisk": 20000,
+      "subjectUserId": "U007",
+      "key": "DISCOUNT:IN-0014",
+      "status": "OPEN",
+      "createdAt": "2026-12-06T14:15:00.000Z",
+      "updatedAt": "2026-12-06T14:15:00.000Z",
+      "notes": []
+    }
+  ],
+  "auditLog": [
+    {
+      "id": "AU-0001",
+      "at": "2026-12-07T03:21:50.915Z",
+      "userId": "U001",
+      "action": "SEED",
+      "detail": "Database created with demo data"
+    }
+  ]
+}

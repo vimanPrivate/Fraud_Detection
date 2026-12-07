@@ -1,0 +1,58 @@
+<div class="page">
+  <header class="page-head">
+    <div>
+      <h1>Detection rules</h1>
+      <p>Thresholds used to flag records. Changes apply to records entered from now on; existing findings are kept as they were raised.</p>
+    </div>
+    @if (canEdit) {
+      <button class="btn primary" (click)="save()" [disabled]="saving() || !s()">{{ saving() ? 'Saving…' : 'Save rules' }}</button>
+    } @else {
+      <span class="chip neutral"><lucide-icon name="lock" [size]="13" />Only an administrator can change rules</span>
+    }
+  </header>
+
+  @if (s()) {
+    <section class="grid-3">
+      @for (sec of sections; track sec.title) {
+        <div class="panel">
+          <div class="panel-head">
+            <div class="sec-head">
+              <lucide-icon [name]="sec.icon" [size]="18" />
+              <div><h2>{{ sec.title }}</h2><p>{{ sec.text }}</p></div>
+            </div>
+          </div>
+          <div class="panel-body rules">
+            @for (f of sec.fields; track f.key) {
+              <label class="rule">
+                <div><b>{{ f.label }}</b><small>{{ f.hint }}</small></div>
+                <div class="unit-input">
+                  <input class="input num" type="number" min="0" step="0.5" [ngModel]="value(f)" (ngModelChange)="set(f, $event)" [name]="f.key" [disabled]="!canEdit" />
+                  <span>{{ f.unit }}</span>
+                </div>
+              </label>
+            }
+          </div>
+        </div>
+      }
+    </section>
+  }
+
+  <section class="panel">
+    <div class="panel-head"><div><h2>Activity log</h2><p>Sign-ins, records entered, approvals and rule changes, newest first</p></div></div>
+    <div class="panel-body table-wrap log">
+      <table class="data">
+        <thead><tr><th>When</th><th>Who</th><th>Action</th><th>Detail</th></tr></thead>
+        <tbody>
+          @for (e of audit(); track e.id) {
+            <tr>
+              <td class="muted num">{{ e.at | when: true }}</td>
+              <td>{{ lk.userName(e.userId) }}</td>
+              <td><span class="chip" [class]="'chip ' + (e.action.includes('FAILED') || e.action.includes('REJECTED') || e.action.includes('HELD') ? 'medium' : 'neutral')">{{ e.action.replaceAll('_', ' ').toLowerCase() }}</span></td>
+              <td class="ink-2">{{ e.detail }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
