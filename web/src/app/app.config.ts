@@ -13,7 +13,21 @@ import { authInterceptor } from './core/auth.interceptor';
 export const appConfig: ApplicationConfig = {
   providers: [
     provideZoneChangeDetection({ eventCoalescing: true }),
-    provideRouter(routes, withComponentInputBinding(), withViewTransitions()),
+    provideRouter(
+      routes,
+      withComponentInputBinding(),
+      withViewTransitions({
+        skipInitialTransition: true,
+        // A transition started while the tab is in the background is aborted by the
+        // browser ("Document hidden"); skip it and swallow the rejection.
+        onViewTransitionCreated: ({ transition }) => {
+          if (document.hidden) transition.skipTransition();
+          transition.ready.catch(() => {});
+          transition.finished.catch(() => {});
+          transition.updateCallbackDone.catch(() => {});
+        },
+      })
+    ),
     provideHttpClient(withInterceptors([authInterceptor])),
     importProvidersFrom(
       LucideAngularModule.pick({

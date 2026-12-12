@@ -2,7 +2,7 @@
   "meta": {
     "company": "Lanka Auto Spares (Pvt) Ltd",
     "currency": "LKR",
-    "seededAt": "2026-12-07T09:21:00.455Z"
+    "seededAt": "2026-12-12T10:06:10.744Z"
   },
   "settings": {
     "procurement": {
@@ -62,7 +62,7 @@
       "role": "admin",
       "title": "Finance Controller",
       "branchId": "B01",
-      "passwordHash": "$2a$10$lSaV6UG91GZE0ADDg2/gSODf.bkWwlW07HH6nsuFAuY3xifhxf5UW"
+      "passwordHash": "$2a$10$H895TkjRoknqjjsRIE0rmuClPHbUeAeWqUsanUemHpTxANuGowgWG"
     },
     {
       "id": "U002",
@@ -71,7 +71,7 @@
       "role": "manager",
       "title": "Branch Manager",
       "branchId": "B01",
-      "passwordHash": "$2a$10$mNmM6EpD.yBbC7C4COaf4eh7fH3EcpiEbK3V3B04ij8tRd.AZzt2G"
+      "passwordHash": "$2a$10$Bs5cS7/yJB5VCarLakLC9OXusbXjjJiuJEfaMyuYjOJ6oem/ZnZPq"
     },
     {
       "id": "U003",
@@ -80,7 +80,7 @@
       "role": "procurement",
       "title": "Procurement Officer",
       "branchId": "B01",
-      "passwordHash": "$2a$10$jOhKn9PJr734UEqFfkXYLebi0YfutgXR/Ix2Y/u6XvmIwff.tmYd6"
+      "passwordHash": "$2a$10$h0h1tqnhvV1BOVJVK6MWtex17/NHmu072hJ7EUPcEU3mfcsaFRt3C"
     },
     {
       "id": "U004",
@@ -89,7 +89,7 @@
       "role": "storekeeper",
       "title": "Warehouse Keeper",
       "branchId": "B01",
-      "passwordHash": "$2a$10$gz./gieuzCqYDKxlGsHAPO0UhxiBenzFy70QAJd6dgeENxxZRXfTS"
+      "passwordHash": "$2a$10$ShJwvVlV4/9TY1bonnZzIO72xTxPX6on9vM3tyDgKC9VpopLBaiJa"
     },
     {
       "id": "U005",
@@ -99,7 +99,7 @@
       "role": "sales",
       "title": "Sales Representative",
       "branchId": "B01",
-      "passwordHash": "$2a$10$mu2Psedw9bYJkICq5keyxODLPmTcbwoW6nic2qq4t2LmSzpHieWUu"
+      "passwordHash": "$2a$10$U2aQT54osy8vzt.iYUtbreTCSPgfLmdn6DQI4rCtWzKjo/L2quqFi"
     },
     {
       "id": "U006",
@@ -110,7 +110,7 @@
       "title": "Sales Representative, returns desk",
       "branchId": "B01",
       "handlesReturns": true,
-      "passwordHash": "$2a$10$1McrsyWGn/YgZZJnMtjYuelW1TxCkZ/ltrCYk4WdNluB30mhfd50G"
+      "passwordHash": "$2a$10$/Xns91AiXF0jrlG4yHu7iukqH.bPajrb8cfMszDe5/9mSmxAj7JyK"
     },
     {
       "id": "U007",
@@ -120,7 +120,7 @@
       "role": "sales",
       "title": "Sales Representative",
       "branchId": "B02",
-      "passwordHash": "$2a$10$gHvf2LKJuH3TzWAccEeg2OM9jB874XLbMnPKQJoj8dNp4PZTo6S9K"
+      "passwordHash": "$2a$10$hJf.m6SdydYR5a4oXkloY.Vi/la8OkemxH.YqzH2QnaXwTtGFaoWy"
     },
     {
       "id": "U008",
@@ -130,7 +130,7 @@
       "role": "sales",
       "title": "Sales Representative",
       "branchId": "B03",
-      "passwordHash": "$2a$10$2aZ.dVEnIen1RvGm/RVnZeLK0FVdCr7XPMIpO6.kgY4CWd3WrE8OG"
+      "passwordHash": "$2a$10$hq2wnYtiER7cQBaYza2hTOpTYo4wNto6LP8O3B0HBxuAQfkytb9pK"
     },
     {
       "id": "U009",
@@ -140,7 +140,7 @@
       "title": "Procurement Officer",
       "branchId": "B02",
       "phone": "077 441 2875",
-      "passwordHash": "$2a$10$pO.ikJ./B5muFHr7qNiCdO/9hpt97QosS8Vw8oEGfcMOppOHkBAmO"
+      "passwordHash": "$2a$10$7ZJ8zaa7qVo/vTlgwx3Z9uFvlXPmHlkytpz7wC8VLU6AoFZMmRkae"
     },
     {
       "id": "U010",
@@ -149,7 +149,7 @@
       "role": "cashier",
       "title": "Cashier",
       "branchId": "B01",
-      "passwordHash": "$2a$10$96dccIRXqiZPV50MxfgOWuS/J3z3g6a.e/Obj.QTZmUTzItLdEpRC"
+      "passwordHash": "$2a$10$Kbw2zYFRfjrZidSeqoWlY.QrbBB.Zchgwe9KJvAQfxBqVmjeq5CVq"
     },
     {
       "id": "U011",
@@ -158,7 +158,7 @@
       "role": "cashier",
       "title": "Cashier",
       "branchId": "B02",
-      "passwordHash": "$2a$10$qi.Zv57/UUP7xVHL4PWWEulNfyiGCrhw59jCk9VAwvLdVM6iHFtoq"
+      "passwordHash": "$2a$10$4NViPZq64xDqwgzYKE1riuUJWrofYS6jXJTO3yAGiS102pLX9b0Hu"
     },
     {
       "id": "U012",
@@ -167,7 +167,7 @@
       "role": "cashier",
       "title": "Cashier",
       "branchId": "B03",
-      "passwordHash": "$2a$10$16e2e..8lNeO0wUrfrWJCuZeeC0s7U7zuj6CwcbldJIXPUR3iyeZ6"
+      "passwordHash": "$2a$10$XMp4YObax0iexaWVHZj7FOwMpIvKvgrIOjfAyrBFkD866oUAdcXpW"
     },
     {
       "id": "U013",
@@ -176,7 +176,7 @@
       "role": "accounts",
       "title": "Accounts Payable Officer",
       "branchId": "B01",
-      "passwordHash": "$2a$10$hdwbYIO9DUDET8L8S7uYJ.fVtqBVWQdGRF0tTX9jVuGFT8Z.WHN2S"
+      "passwordHash": "$2a$10$4Lxq.6UXQ2wbIgWjh/y1SOd.0khr8ThoKwmT3Q4s3KaJV0Z.YvyBG"
     }
   ],
   "branches": [
@@ -4003,7 +4003,7 @@
   "auditLog": [
     {
       "id": "AU-0001",
-      "at": "2026-12-07T09:21:01.707Z",
+      "at": "2026-12-12T10:06:11.643Z",
       "userId": "U001",
       "action": "SEED",
       "detail": "Database created with demo data"

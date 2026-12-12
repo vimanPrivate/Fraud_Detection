@@ -10,7 +10,8 @@ let state = null;
 
 function load() {
   if (!fs.existsSync(DB_FILE)) {
-    throw new Error(`Database file not found at ${DB_FILE}. Run "npm run seed" first.`);
+    console.log(`No database at ${DB_FILE}; creating it with demo data...`);
+    require('child_process').execFileSync(process.execPath, [path.join(__dirname, 'seed.js')], { stdio: 'inherit', env: process.env });
   }
   state = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
   // Older databases: make sure every collection exists.
@@ -23,9 +24,18 @@ function db() {
 }
 
 function save() {
+  const json = JSON.stringify(state, null, 2);
   const tmp = DB_FILE + '.tmp';
-  fs.writeFileSync(tmp, JSON.stringify(state, null, 2));
-  fs.renameSync(tmp, DB_FILE);
+  try {
+    fs.writeFileSync(tmp, json);
+    fs.renameSync(tmp, DB_FILE);
+  } catch (err) {
+    // On Windows, antivirus, OneDrive or an editor holding db.json open can make
+    // the rename fail (EPERM / EBUSY / EACCES). Fall back to writing in place.
+    if (!['EPERM', 'EBUSY', 'EACCES', 'EXDEV'].includes(err.code)) throw err;
+    fs.writeFileSync(DB_FILE, json);
+    try { fs.unlinkSync(tmp); } catch {}
+  }
 }
 
 

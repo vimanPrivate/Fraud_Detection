@@ -15,8 +15,15 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   );
 };
 
+const API_DOWN =
+  'Cannot reach the API on port 3000. Start it with "npm start" in the api folder (or "npm start" in the project root to run both), then try again.';
+
 export function errorMessage(err: unknown): string {
   const e = err as HttpErrorResponse;
-  if (e?.status === 0) return 'Cannot reach the server. Check that the API is running on port 3000.';
-  return e?.error?.message || 'Something went wrong. Try again.';
+  if (e?.status === 0) return API_DOWN;
+  // The Angular dev server answers 500/502/504 with an empty body when its /api proxy
+  // can't connect to the API, so no JSON message means the API isn't running.
+  const msg = typeof e?.error === 'object' && e.error ? e.error.message : undefined;
+  if (!msg && [500, 502, 503, 504].includes(e?.status)) return API_DOWN;
+  return msg || 'Something went wrong. Try again.';
 }

@@ -16,7 +16,13 @@ npm start         # API on :3000 and Angular on :4200
 
 Open http://localhost:4200. The Angular dev server proxies `/api` to port 3000 (`web/proxy.conf.json`).
 
-To reset the database to the demo data, run `npm run seed`.
+To reset the database to the demo data, run `npm run seed`. If `api/data/db.json` is missing, the API creates it on first start.
+
+### Troubleshooting
+
+- **Login fails with "Cannot reach the API on port 3000"**, or the browser console shows `500` on `/api/auth/login`: the Angular app is running but the API isn't. Run `npm start` in the project root (starts both), or `npm start` in `api/` in a second terminal. Check http://localhost:3000/api/health.
+- **"Port 3000 is already in use"**: another API instance is still running. Close it, or start with a different port and update `web/proxy.conf.json`.
+- Any other API error is printed in the API terminal with the request that caused it.
 
 ### Demo accounts
 

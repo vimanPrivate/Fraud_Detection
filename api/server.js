@@ -42,7 +42,8 @@ function required(body, fields) {
 }
 
 /* ------------------------------ auth ------------------------------- */
-app.post('/api/auth/login', (req, res) => {
+app.post('/api/auth/login', (req, res, next) => {
+  try {
   const { username, password } = req.body || {};
   const data = db();
   const user = data.users.find((u) => u.username === String(username || '').trim().toLowerCase());
@@ -56,6 +57,9 @@ app.post('/api/auth/login', (req, res) => {
   save();
   const token = jwt.sign({ sub: user.id, role: user.role }, JWT_SECRET, { expiresIn: '8h' });
   res.json({ token, user: publicUser(user) });
+  } catch (err) {
+    next(err);
+  }
 });
 
 app.get('/api/auth/me', auth, (req, res) => res.json(publicUser(req.user)));
@@ -554,9 +558,26 @@ app.get('/api/audit', auth, allow('admin', 'manager'), (req, res) => {
   res.json([...db().auditLog].reverse().slice(0, 200));
 });
 
+app.get('/api/health', (req, res) => res.json({ ok: true, database: DB_FILE }));
+
 app.use((err, req, res, next) => {
-  console.error(err);
-  bad(res, 500, 'The server could not complete this request.');
+  console.error(`[${req.method} ${req.originalUrl}]`, err);
+  bad(res, 500, `The API hit an error: ${err.message}. Details are in the API terminal.`);
 });
 
-app.listen(PORT, () => console.log(`FFDS API on http://localhost:${PORT}  (database: ${DB_FILE})`));
+// Load the database before accepting requests so problems show up at startup.
+try {
+  const d = db();
+  console.log(`Database loaded: ${d.users.length} users, ${d.alerts.length} alerts`);
+} catch (err) {
+  console.error(`Could not load the database at ${DB_FILE}:\n  ${err.message}\nFix it or run "npm run seed" in the api folder to recreate it.`);
+  process.exit(1);
+}
+
+app
+  .listen(PORT, () => console.log(`FFDS API on http://localhost:${PORT}  (database: ${DB_FILE})`))
+  .on('error', (err) => {
+    if (err.code === 'EADDRINUSE') console.error(`Port ${PORT} is already in use. Stop the other process or set PORT to another value.`);
+    else console.error(err);
+    process.exit(1);
+  });
