@@ -5,7 +5,7 @@ import { AuthService } from '../../core/auth.service';
 import { LookupStore } from '../../core/lookup.store';
 import { ToastService } from '../../core/toast.service';
 import { CountsStore } from '../../core/counts.store';
-import { errorMessage } from '../../core/auth.interceptor';
+import { errorMessage } from '../../data/api-error';
 import { HoldReason, Invoice, Payment, Refund, RefundCheck } from '../../core/models';
 import { ActivatedRoute } from '@angular/router';
 import { REFUND_CHECKS } from '../refunds/refunds.component';

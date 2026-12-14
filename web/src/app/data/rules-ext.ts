@@ -1,6 +1,9 @@
+// @ts-nocheck
+// Ported unchanged from the former Node API: plain functions over the in-browser
+// database object. The typed boundary is local-api.ts.
 // Fraud rules for scenarios 4-10. Same contract as rules.js: pure functions
 // that take the current data and a record, and return an evaluation and alerts.
-const { round } = require('./rules');
+import { round } from './rules';
 
 const fmt = (n) => Number(n || 0).toLocaleString('en-LK', { maximumFractionDigits: 0 });
 const days = (a, b) => (new Date(b) - new Date(a)) / 864e5;
@@ -13,7 +16,7 @@ const days = (a, b) => (new Date(b) - new Date(a)) / 864e5;
  *   Payable quantity = min(ordered, received) - already invoiced
  *   Overpayment = excess quantity x invoice price + price excess x payable quantity
  * ================================================================== */
-function evaluateSupplierInvoice(data, inv) {
+export function evaluateSupplierInvoice(data, inv) {
   const s = data.settings.threeWay;
   const po = data.purchases.find((p) => p.id === inv.purchaseId);
   if (!po) {
@@ -46,7 +49,7 @@ function evaluateSupplierInvoice(data, inv) {
   };
 }
 
-function supplierInvoiceAlerts(data, inv) {
+export function supplierInvoiceAlerts(data, inv) {
   const ev = inv.evaluation;
   if (ev.risk === 'ok') return [];
   const sup = data.suppliers.find((x) => x.id === inv.supplierId);
@@ -72,7 +75,7 @@ function supplierInvoiceAlerts(data, inv) {
  * Scenario 5 - Duplicate supplier payments (exact + fuzzy)
  * Scenario 9 - Supplier bank account changed shortly before a payment
  * ================================================================== */
-function normaliseInvoiceNo(no) {
+export function normaliseInvoiceNo(no) {
   return String(no || '')
     .toUpperCase()
     .replace(/[^A-Z0-9]/g, '')
@@ -82,7 +85,7 @@ function normaliseInvoiceNo(no) {
     .replace(/^0+/, '');
 }
 
-function levenshtein(a, b) {
+export function levenshtein(a, b) {
   const m = a.length, n = b.length;
   const d = Array.from({ length: m + 1 }, (_, i) => [i, ...Array(n).fill(0)]);
   for (let j = 1; j <= n; j++) d[0][j] = j;
@@ -92,7 +95,7 @@ function levenshtein(a, b) {
   return d[m][n];
 }
 
-function evaluatePayment(data, p) {
+export function evaluatePayment(data, p) {
   const s = data.settings.payments;
   const reasons = [];
   const norm = normaliseInvoiceNo(p.invoiceNo);
@@ -122,7 +125,7 @@ function evaluatePayment(data, p) {
   return { normalisedNo: norm, reasons, risk };
 }
 
-function paymentAlerts(data, p) {
+export function paymentAlerts(data, p) {
   const sup = data.suppliers.find((x) => x.id === p.supplierId);
   return p.evaluation.reasons.map((r) =>
     r.code === 'BANK_CHANGE'
@@ -148,7 +151,7 @@ function paymentAlerts(data, p) {
  *                   - approved cash expenses - cash refunds - cash kept on site
  *   Cash variance = expected cash - actual cash deposited
  * ================================================================== */
-function evaluateCashUp(data, c) {
+export function evaluateCashUp(data, c) {
   const s = data.settings.cash;
   const expected =
     c.openingFloat + c.recordedSales - c.creditSales - c.cardPayments - c.qrPayments - c.cashExpenses - c.cashRefunds - c.cashHeldOnSite;
@@ -160,7 +163,7 @@ function evaluateCashUp(data, c) {
   return { expected, variance, variancePct: expected ? round((variance / expected) * 100, 1) : 0, risk };
 }
 
-function cashAlerts(data, c) {
+export function cashAlerts(data, c) {
   const ev = c.evaluation;
   const alerts = [];
   const who = data.users.find((u) => u.id === c.cashierId);
@@ -194,7 +197,7 @@ function cashAlerts(data, c) {
  * Checks: original invoice exists, customer matches, item was bought,
  * part came back into stock, amount is correct, independently approved.
  * ================================================================== */
-function evaluateRefund(data, r) {
+export function evaluateRefund(data, r) {
   const inv = data.invoices.find((i) => i.number.toUpperCase() === String(r.invoiceNumber).trim().toUpperCase());
   const line = inv?.items.find((it) => it.partId === r.partId);
   const earlier = data.refunds
@@ -233,7 +236,7 @@ const CHECK_TEXT = {
   independentApproval: 'it was approved by the same person who processed it',
 };
 
-function refundAlerts(data, r) {
+export function refundAlerts(data, r) {
   const alerts = [];
   const who = data.users.find((u) => u.id === r.processedBy);
   if (r.evaluation.failed.length) {
@@ -256,7 +259,7 @@ function refundAlerts(data, r) {
   return alerts;
 }
 
-function refundPatterns(data) {
+export function refundPatterns(data) {
   const s = data.settings.refunds;
   const staff = data.users.filter((u) => u.role === 'sales');
   const rows = staff.map((u) => {
@@ -288,7 +291,7 @@ function refundPatterns(data) {
  *   Gross profit = selling price - cost;  Gross margin = profit / revenue x 100
  *   Revenue is the line value after its share of the invoice discount.
  * ================================================================== */
-function evaluateMargins(data, inv, gross) {
+export function evaluateMargins(data, inv, gross) {
   const minByCat = data.settings.margin;
   const share = gross ? (gross - (inv.discount || 0)) / gross : 1;
   return inv.items.map((it) => {
@@ -308,7 +311,7 @@ function evaluateMargins(data, inv, gross) {
   });
 }
 
-function marginAlerts(data, inv) {
+export function marginAlerts(data, inv) {
   const sp = data.users.find((u) => u.id === inv.salespersonId);
   // Approved clearance sales and promotions are exceptions: shown on the
   // margins page for review, but they do not raise alerts.
@@ -340,7 +343,7 @@ function marginAlerts(data, inv) {
  * cheaper quotations rejected, self-approved orders, shared contact details.
  * Exclusive distribution agreements explain concentration and lower the risk.
  * ================================================================== */
-function collusionAnalysis(data) {
+export function collusionAnalysis(data) {
   const s = data.settings.collusion;
   const buyers = data.users.filter((u) => u.role === 'procurement');
   const results = [];
@@ -406,7 +409,7 @@ function collusionAnalysis(data) {
   return results.sort((a, b) => ({ high: 0, medium: 1, low: 2, ok: 3 })[a.risk] - ({ high: 0, medium: 1, low: 2, ok: 3 })[b.risk]);
 }
 
-function collusionAlerts(data) {
+export function collusionAlerts(data) {
   return collusionAnalysis(data)
     .filter((r) => r.risk !== 'ok')
     .map((r) => ({
@@ -422,11 +425,3 @@ function collusionAlerts(data) {
     }));
 }
 
-module.exports = {
-  evaluateSupplierInvoice, supplierInvoiceAlerts,
-  normaliseInvoiceNo, levenshtein, evaluatePayment, paymentAlerts,
-  evaluateCashUp, cashAlerts,
-  evaluateRefund, refundAlerts, refundPatterns,
-  evaluateMargins, marginAlerts,
-  collusionAnalysis, collusionAlerts,
-};

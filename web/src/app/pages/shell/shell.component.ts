@@ -68,7 +68,7 @@ export class ShellComponent {
   constructor() {
     this.lookups.load().then(
       () => this.ready.set(true),
-      () => this.loadError.set('Cannot reach the server. Start the API with "npm start" in the api folder, then reload.')
+      (e) => this.loadError.set(e?.error?.message || 'The stored data could not be loaded. Reload the page.')
     );
     if (this.auth.isAnalyst) this.counts.refresh();
     this.router.events.pipe(filter((e) => e instanceof NavigationEnd)).subscribe(() => {

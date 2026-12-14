@@ -4,7 +4,7 @@ import { ApiService } from '../../core/api.service';
 import { LookupStore } from '../../core/lookup.store';
 import { ToastService } from '../../core/toast.service';
 import { CountsStore } from '../../core/counts.store';
-import { errorMessage } from '../../core/auth.interceptor';
+import { errorMessage } from '../../data/api-error';
 import { AREAS, AlertStatus, Area, FraudAlert, SCENARIO_LABEL, SCENARIO_NO, SCENARIO_PATH, Scenario, areaOf } from '../../core/models';
 import { RouterLink } from '@angular/router';
 import { UI } from '../../shared/ui';

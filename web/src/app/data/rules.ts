@@ -1,9 +1,12 @@
+// @ts-nocheck
+// Ported unchanged from the former Node API: plain functions over the in-browser
+// database object. The typed boundary is local-api.ts.
 // Fraud detection rules for the three implemented scenarios.
 // Every function here is pure: it takes the current data + a record and returns
 // the evaluation and any alerts that should be raised. The server decides what
 // to persist.
 
-const round = (n, d = 1) => Math.round(n * 10 ** d) / 10 ** d;
+export const round = (n, d = 1) => Math.round(n * 10 ** d) / 10 ** d;
 
 function mean(xs) {
   return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0;
@@ -21,7 +24,7 @@ function stdev(xs) {
  *   + statistical check: z-score of the price against earlier purchases
  *     of the same part (simple anomaly detection).
  * ------------------------------------------------------------------ */
-function evaluatePurchase(data, p) {
+export function evaluatePurchase(data, p) {
   const s = data.settings.procurement;
   const part = data.parts.find((x) => x.id === p.partId);
   const normal = part ? part.normalPrice : p.unitPrice;
@@ -48,7 +51,7 @@ function evaluatePurchase(data, p) {
   };
 }
 
-function purchaseAlerts(data, p) {
+export function purchaseAlerts(data, p) {
   const ev = p.evaluation;
   if (ev.risk === 'ok') return [];
   const part = data.parts.find((x) => x.id === p.partId);
@@ -96,7 +99,7 @@ function purchaseAlerts(data, p) {
  *   Stock variance = Expected - Actual
  *   Loss = Variance x Unit cost
  * ------------------------------------------------------------------ */
-function evaluateStockCount(data, c) {
+export function evaluateStockCount(data, c) {
   const s = data.settings.inventory;
   const part = data.parts.find((x) => x.id === c.partId);
   const unitCost = c.unitCost ?? part?.normalPrice ?? 0;
@@ -113,7 +116,7 @@ function evaluateStockCount(data, c) {
   return { unitCost, expected, variance, variancePct: round(variancePct, 1), loss, risk };
 }
 
-function stockAlerts(data, c) {
+export function stockAlerts(data, c) {
   const ev = c.evaluation;
   if (ev.risk === 'ok') return [];
   const part = data.parts.find((x) => x.id === c.partId);
@@ -153,7 +156,7 @@ function stockAlerts(data, c) {
  *   Patterns: repeated high discounts to the same customer, and salespeople
  *   whose average discount is far above their peers.
  * ------------------------------------------------------------------ */
-function evaluateInvoice(data, inv) {
+export function evaluateInvoice(data, inv) {
   const s = data.settings.discount;
   const gross = inv.items.reduce((a, it) => a + it.qty * it.unitPrice, 0);
   const discountRate = gross ? (inv.discount / gross) * 100 : 0;
@@ -168,7 +171,7 @@ function evaluateInvoice(data, inv) {
   };
 }
 
-function invoiceAlerts(data, inv) {
+export function invoiceAlerts(data, inv) {
   const ev = inv.evaluation;
   const s = data.settings.discount;
   const sp = data.users.find((x) => x.id === inv.salespersonId);
@@ -223,7 +226,7 @@ function invoiceAlerts(data, inv) {
   return alerts;
 }
 
-function salesPatterns(data) {
+export function salesPatterns(data) {
   const s = data.settings.discount;
   const sales = data.users.filter((u) => u.role === 'sales');
   const inv = data.invoices.filter((x) => x.status !== 'REJECTED' && x.evaluation);
@@ -279,13 +282,3 @@ function fmt(n) {
   return Number(n || 0).toLocaleString('en-LK', { maximumFractionDigits: 0 });
 }
 
-module.exports = {
-  evaluatePurchase,
-  purchaseAlerts,
-  evaluateStockCount,
-  stockAlerts,
-  evaluateInvoice,
-  invoiceAlerts,
-  salesPatterns,
-  round,
-};

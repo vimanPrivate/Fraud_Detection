@@ -1,14 +1,10 @@
 {
   "name": "fraud-detection",
   "private": true,
-  "description": "Financial Fraud Detection System for a spare parts business (Angular 19 + JSON-file API)",
+  "description": "Sentinel: financial fraud detection for a spare parts business. Angular 19, data stored in the browser (localStorage).",
   "scripts": {
-    "setup": "npm install && npm --prefix api install && npm --prefix web install",
-    "start": "concurrently -n api,web -c blue,magenta \"npm --prefix api start\" \"npm --prefix web start\"",
-    "seed": "npm --prefix api run seed",
+    "setup": "npm --prefix web install",
+    "start": "npm --prefix web start",
     "build": "npm --prefix web run build"
-  },
-  "devDependencies": {
-    "concurrently": "^9.1.2"
   }
 }

@@ -1,10 +1,11 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { DecimalPipe } from '@angular/common';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { LookupStore } from '../../core/lookup.store';
 import { ToastService } from '../../core/toast.service';
-import { errorMessage } from '../../core/auth.interceptor';
+import { errorMessage } from '../../data/api-error';
 import { AuditEntry, Settings } from '../../core/models';
 import { UI } from '../../shared/ui';
 
@@ -12,7 +13,7 @@ interface RuleField { group: keyof Settings; key: string; label: string; hint: s
 
 @Component({
   selector: 'app-settings',
-  imports: [FormsModule, ...UI],
+  imports: [FormsModule, DecimalPipe, ...UI],
   templateUrl: './settings.component.html',
   styleUrl: './settings.component.scss',
 })
@@ -104,7 +105,58 @@ export class SettingsComponent {
     },
   ];
 
+  storage = signal<{ bytes: number; seededAt: string } | null>(null);
+  confirmReset = signal(false);
+
+  loadStorage() {
+    this.api.storageInfo().subscribe((i) => this.storage.set(i));
+  }
+
+  exportBackup() {
+    this.api.exportData().subscribe({
+      next: (json) => {
+        const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `sentinel-backup-${new Date().toISOString().slice(0, 10)}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        this.toast.show('ok', 'Backup downloaded', 'Keep it somewhere safe. Restore it here at any time.');
+      },
+      error: (e) => this.toast.show('high', 'Backup failed', errorMessage(e)),
+    });
+  }
+
+  importBackup(ev: Event) {
+    const input = ev.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    file.text().then((json) =>
+      this.api.importData(json).subscribe({
+        next: () => this.afterDataChange('Backup restored', `Data replaced with ${file.name}.`),
+        error: (e) => this.toast.show('high', 'Backup not restored', errorMessage(e)),
+      })
+    );
+  }
+
+  resetData() {
+    this.api.resetData().subscribe({
+      next: () => this.afterDataChange('Demo data restored', 'Everything entered in this browser was replaced with the original demo data.'),
+      error: (e) => this.toast.show('high', 'Reset failed', errorMessage(e)),
+    });
+  }
+
+  /** Users may have changed, so sign in again against the new data. */
+  private afterDataChange(title: string, body: string) {
+    this.confirmReset.set(false);
+    this.lookups.reset();
+    this.toast.show('ok', title, body + ' Sign in again.', 7000);
+    this.auth.logout();
+  }
+
   constructor() {
+    this.loadStorage();
     this.api.settings().subscribe((s) => {
       this.s.set(structuredClone(s));
       const margin = this.sections.find((x) => x.title.startsWith('Minimum margin'))!;

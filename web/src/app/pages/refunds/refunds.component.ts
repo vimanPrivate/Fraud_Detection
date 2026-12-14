@@ -5,7 +5,7 @@ import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { LookupStore } from '../../core/lookup.store';
 import { ToastService } from '../../core/toast.service';
-import { errorMessage } from '../../core/auth.interceptor';
+import { errorMessage } from '../../data/api-error';
 import { Refund, RefundCheck, RefundEvaluation, RefundPattern } from '../../core/models';
 import { UI } from '../../shared/ui';
 

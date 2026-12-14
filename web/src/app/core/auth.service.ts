@@ -1,52 +1,46 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
 import { Role, User } from './models';
+import { LocalApi } from '../data/local-api';
 
-const TOKEN_KEY = 'ffds.token';
-const USER_KEY = 'ffds.user';
+const SESSION_KEY = 'sentinel.session';
+const SESSION_HOURS = 8;
 
-function read<T>(key: string): T | null {
+interface Session { userId: string; user: User; expiresAt: number; }
+
+function readSession(): Session | null {
   try {
-    const v = localStorage.getItem(key);
-    return v ? (JSON.parse(v) as T) : null;
+    const s = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null') as Session | null;
+    return s && s.expiresAt > Date.now() ? s : null;
   } catch {
     return null;
   }
 }
 
+/** Sign-in state. The session (who is signed in) is kept in localStorage for 8 hours. */
 @Injectable({ providedIn: 'root' })
 export class AuthService {
-  private http = inject(HttpClient);
   private router = inject(Router);
+  private local = inject(LocalApi);
 
-  readonly token = signal<string | null>(read<string>(TOKEN_KEY));
-  readonly user = signal<User | null>(read<User>(USER_KEY));
-  readonly isLoggedIn = computed(() => !!this.token() && !!this.user());
+  readonly user = signal<User | null>(readSession()?.user ?? null);
+  readonly isLoggedIn = computed(() => !!this.user());
 
   async login(username: string, password: string): Promise<User> {
-    const res = await firstValueFrom(
-      this.http.post<{ token: string; user: User }>('/api/auth/login', { username, password })
-    );
-    this.token.set(res.token);
-    this.user.set(res.user);
+    const user = this.local.login(username, password);
+    this.user.set(user);
     try {
-      localStorage.setItem(TOKEN_KEY, JSON.stringify(res.token));
-      localStorage.setItem(USER_KEY, JSON.stringify(res.user));
+      localStorage.setItem(SESSION_KEY, JSON.stringify({ userId: user.id, user, expiresAt: Date.now() + SESSION_HOURS * 3600e3 }));
     } catch {
-      /* storage unavailable - session stays in memory */
+      /* storage unavailable - the session lasts until the tab closes */
     }
-    return res.user;
+    return user;
   }
 
   logout(redirect = true) {
-    this.token.set(null);
+    try { this.local.logout(this.user()); } catch { /* data may have been reset */ }
     this.user.set(null);
-    try {
-      localStorage.removeItem(TOKEN_KEY);
-      localStorage.removeItem(USER_KEY);
-    } catch {}
+    try { localStorage.removeItem(SESSION_KEY); } catch {}
     if (redirect) this.router.navigate(['/login']);
   }
 

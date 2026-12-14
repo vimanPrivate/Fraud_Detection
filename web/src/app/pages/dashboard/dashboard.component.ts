@@ -5,7 +5,7 @@ import { AREAS, Area, Dashboard, SCENARIO_LABEL, SCENARIO_NO, SCENARIO_PATH, Sce
 import { GaugeComponent } from '../../shared/gauge.component';
 import { TrendChartComponent } from '../../shared/trend-chart.component';
 import { UI } from '../../shared/ui';
-import { errorMessage } from '../../core/auth.interceptor';
+import { errorMessage } from '../../data/api-error';
 
 @Component({
   selector: 'app-dashboard',

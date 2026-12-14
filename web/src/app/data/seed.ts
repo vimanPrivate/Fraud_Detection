@@ -1,13 +1,14 @@
-// Builds data/db.json with demo users, master data and the ten fraud
-// scenarios from the brief. Run with: npm run seed   (overwrites the existing database)
-const fs = require('fs');
-const path = require('path');
-const bcrypt = require('bcryptjs');
-const engine = require('./engine');
+// @ts-nocheck
+// Ported unchanged from the former Node API: plain functions over the in-browser
+// database object. The typed boundary is local-api.ts.
+// Demo data: users, master data and the ten fraud
+// scenarios from the brief.
+import * as engine from './engine';
+import { collusionAlerts } from './rules-ext';
 
-const out = process.env.FFDS_DB || path.join(__dirname, 'data', 'db.json');
-const hash = (p) => bcrypt.hashSync(p, 10);
-
+/** Builds the demo database. Passwords are left as plain text in `passwordPlain`
+ *  and hashed by the store before anything is saved. */
+export function buildSeed() {
 const data = {
   meta: { company: 'Lanka Auto Spares (Pvt) Ltd', currency: 'LKR', seededAt: new Date().toISOString() },
   settings: {
@@ -84,7 +85,7 @@ data.users.forEach((u) => {
   const pw =
     { admin: 'Admin@123', manager: 'Manager@123', buyer: 'Buyer@123', buyer2: 'Buyer@123', store: 'Store@123', accounts: 'Accounts@123' }[u.username] ||
     (u.role === 'cashier' ? 'Cash@123' : 'Sales@123');
-  u.passwordHash = hash(pw);
+  u.passwordPlain = pw;
 });
 
 const banks = { S01: ['Commercial Bank', '1002 3344 5566'], S02: ['DBS Singapore', '0721 99812 004'], S03: ['MUFG Tokyo', '3310 2280 776'], S04: ['HDFC Mumbai', '5010 0034 8821'], S05: ['Hatton National Bank', '0091 2200 4417'] };
@@ -142,7 +143,7 @@ rfq.forEach(([date, partId, qty, quotes, sel, reason], i) =>
     selectedSupplierId: sel, reason, createdAt: ts(date, 7),
   })
 );
-engine.raiseAlerts(data, require('./rules-ext').collusionAlerts(data), ts('2026-12-05', 15));
+engine.raiseAlerts(data, collusionAlerts(data), ts('2026-12-05', 15));
 
 /* ---------- Scenario 4: three-way matching ---------- */
 const po = (partId, qty, unitPrice) => data.purchases.find((p) => p.partId === partId && p.qty === qty && p.unitPrice === unitPrice).id;
@@ -287,10 +288,5 @@ data.alerts
 
 engine.audit(data, 'U001', 'SEED', 'Database created with demo data', new Date().toISOString());
 
-fs.mkdirSync(path.dirname(out), { recursive: true });
-fs.writeFileSync(out, JSON.stringify(data, null, 2));
-console.log(
-  `Seeded ${out}\n  ` +
-    ['purchases', 'receipts', 'supplierInvoices', 'payments', 'quotations', 'stockCounts', 'stockReturns', 'invoices', 'refunds', 'cashUps', 'alerts']
-      .map((k) => `${k} ${data[k].length}`).join(', ')
-);
+return data;
+}

@@ -37,6 +37,45 @@
     </section>
   }
 
+  <section class="panel data-panel">
+    <div class="panel-head">
+      <div class="sec-head">
+        <lucide-icon name="hard-drive" [size]="18" />
+        <div>
+          <h2>Data in this browser</h2>
+          <p>Everything is saved in this browser's local storage on this computer. Other browsers and computers have their own separate copy.</p>
+        </div>
+      </div>
+    </div>
+    <div class="panel-body data-body">
+      <dl class="usage">
+        <div><dt>Storage used</dt><dd class="num">{{ ((storage()?.bytes ?? 0) / 1024) | number: '1.0-0' }} KB <span class="muted">of about 5,000 KB</span></dd></div>
+        <div><dt>Demo data created</dt><dd>{{ storage()?.seededAt | when: true }}</dd></div>
+      </dl>
+      @if (canEdit) {
+        <div class="data-actions">
+          <button class="btn" (click)="exportBackup()"><lucide-icon name="download" [size]="16" />Download backup</button>
+          <label class="btn">
+            <lucide-icon name="upload" [size]="16" />Restore from backup
+            <input type="file" accept="application/json,.json" (change)="importBackup($event)" hidden />
+          </label>
+          @if (!confirmReset()) {
+            <button class="btn danger" (click)="confirmReset.set(true)"><lucide-icon name="rotate-ccw" [size]="16" />Reset demo data</button>
+          } @else {
+            <span class="confirm-reset">
+              Replace everything with the original demo data?
+              <button class="btn sm danger" (click)="resetData()">Yes, reset</button>
+              <button class="btn sm ghost" (click)="confirmReset.set(false)">Cancel</button>
+            </span>
+          }
+        </div>
+        <p class="muted note">Clearing this site's browsing data deletes everything. Download a backup before you do.</p>
+      } @else {
+        <p class="muted note">Only an administrator can back up, restore or reset the data.</p>
+      }
+    </div>
+  </section>
+
   <section class="panel">
     <div class="panel-head"><div><h2>Activity log</h2><p>Sign-ins, records entered, approvals and rule changes, newest first</p></div></div>
     <div class="panel-body table-wrap log">

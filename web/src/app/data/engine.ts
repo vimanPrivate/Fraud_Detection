@@ -1,8 +1,11 @@
+// @ts-nocheck
+// Ported unchanged from the former Node API: plain functions over the in-browser
+// database object. The typed boundary is local-api.ts.
 // Shared write helpers used by both the server and the seed script.
-const rules = require('./rules');
-const ext = require('./rules-ext');
+import * as rules from './rules';
+import * as ext from './rules-ext';
 
-function nextId(list, prefix) {
+export function nextId(list, prefix) {
   const max = list.reduce((m, r) => {
     const n = parseInt(String(r.id).replace(/\D/g, ''), 10);
     return Number.isFinite(n) && n > m ? n : m;
@@ -12,7 +15,7 @@ function nextId(list, prefix) {
 
 // Adds alerts, de-duplicating by `key`. A pattern alert that is still open is
 // refreshed instead of being raised a second time.
-function raiseAlerts(data, alerts, at) {
+export function raiseAlerts(data, alerts, at) {
   const created = [];
   for (const a of alerts) {
     const existing = data.alerts.find((x) => x.key === a.key && ['OPEN', 'INVESTIGATING'].includes(x.status));
@@ -34,11 +37,11 @@ function raiseAlerts(data, alerts, at) {
   return created;
 }
 
-function audit(data, userId, action, detail, at = new Date().toISOString()) {
+export function audit(data, userId, action, detail, at = new Date().toISOString()) {
   data.auditLog.push({ id: nextId(data.auditLog, 'AU-'), at, userId, action, detail });
 }
 
-function addPurchase(data, input, at) {
+export function addPurchase(data, input, at) {
   const p = {
     id: nextId(data.purchases, 'PO-'),
     date: input.date,
@@ -59,7 +62,7 @@ function addPurchase(data, input, at) {
   return { record: p, alerts };
 }
 
-function addStockCount(data, input, at) {
+export function addStockCount(data, input, at) {
   const c = {
     id: nextId(data.stockCounts, 'SC-'),
     date: input.date,
@@ -78,7 +81,7 @@ function addStockCount(data, input, at) {
   return { record: c, alerts };
 }
 
-function addInvoice(data, input, at) {
+export function addInvoice(data, input, at) {
   const inv = {
     id: nextId(data.invoices, 'IN-'),
     number: '',
@@ -104,7 +107,7 @@ function addInvoice(data, input, at) {
 }
 
 /* ---------- Scenario 4: goods received + supplier invoices ---------- */
-function addReceipt(data, input, at) {
+export function addReceipt(data, input, at) {
   const r = {
     id: nextId(data.receipts, 'GRN-'),
     purchaseId: input.purchaseId,
@@ -118,7 +121,7 @@ function addReceipt(data, input, at) {
   return { record: r, alerts: [] };
 }
 
-function addSupplierInvoice(data, input, at) {
+export function addSupplierInvoice(data, input, at) {
   const po = data.purchases.find((p) => p.id === input.purchaseId);
   const inv = {
     id: nextId(data.supplierInvoices, 'SI-'),
@@ -140,7 +143,7 @@ function addSupplierInvoice(data, input, at) {
 }
 
 /* ---------- Scenarios 5 + 9: supplier payments ---------- */
-function addPayment(data, input, at) {
+export function addPayment(data, input, at) {
   const p = {
     id: nextId(data.payments, 'PAY-'),
     supplierId: input.supplierId,
@@ -159,7 +162,7 @@ function addPayment(data, input, at) {
   return { record: p, alerts };
 }
 
-function changeBank(data, supplierId, input, userId, at) {
+export function changeBank(data, supplierId, input, userId, at) {
   const sup = data.suppliers.find((s) => s.id === supplierId);
   const prev = sup.bank ? { bankName: sup.bank.bankName, accountNo: sup.bank.accountNo } : null;
   sup.bank = {
@@ -180,7 +183,7 @@ function changeBank(data, supplierId, input, userId, at) {
   return { record: sup, alerts };
 }
 
-function verifyBank(data, supplierId, input, userId, at) {
+export function verifyBank(data, supplierId, input, userId, at) {
   const sup = data.suppliers.find((s) => s.id === supplierId);
   Object.assign(sup.bank, { verified: true, verifiedAt: at, verifiedBy: userId, verificationMethod: input.method, verificationNote: input.note || '' });
   // Lift the bank-change hold from payments to this supplier.
@@ -200,10 +203,10 @@ function verifyBank(data, supplierId, input, userId, at) {
   return { record: sup, released };
 }
 
-const mask = (acc) => (acc ? '••••' + String(acc).slice(-4) : '');
+export const mask = (acc) => (acc ? '••••' + String(acc).slice(-4) : '');
 
 /* ---------- Scenario 6: cash reconciliation ---------- */
-function addCashUp(data, input, at) {
+export function addCashUp(data, input, at) {
   const n = (k) => Number(input[k]) || 0;
   const c = {
     id: nextId(data.cashUps, 'CU-'),
@@ -223,7 +226,7 @@ function addCashUp(data, input, at) {
 }
 
 /* ---------- Scenario 7: returns + refunds ---------- */
-function addStockReturn(data, input, at) {
+export function addStockReturn(data, input, at) {
   const r = {
     id: nextId(data.stockReturns, 'RN-'),
     date: input.date,
@@ -238,7 +241,7 @@ function addStockReturn(data, input, at) {
   return { record: r, alerts: [] };
 }
 
-function addRefund(data, input, at) {
+export function addRefund(data, input, at) {
   const r = {
     id: nextId(data.refunds, 'RF-'),
     date: input.date,
@@ -262,7 +265,7 @@ function addRefund(data, input, at) {
 }
 
 
-function addQuotation(data, input, at) {
+export function addQuotation(data, input, at) {
   const q = {
     id: nextId(data.quotations, 'RFQ-'),
     date: input.date,
@@ -278,8 +281,3 @@ function addQuotation(data, input, at) {
   return { record: q, alerts: raiseAlerts(data, ext.collusionAlerts(data), at) };
 }
 
-module.exports = {
-  nextId, raiseAlerts, audit, addPurchase, addStockCount, addInvoice,
-  addReceipt, addSupplierInvoice, addPayment, changeBank, verifyBank, mask,
-  addCashUp, addStockReturn, addRefund, addQuotation,
-};

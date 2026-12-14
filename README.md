@@ -2,27 +2,20 @@
 
 Fraud detection for an automobile spare parts importer with several branches, warehouses, suppliers, sales staff and cashiers. Purchases, supplier invoices, payments, stock counts, sales, refunds and daily cash are checked against business rules as soon as they are entered. Anything that doesn't add up is flagged, or held until a manager approves it. All ten scenarios from the brief are implemented.
 
-- **Frontend:** Angular 19 (standalone components, signals, new control flow), in `web/`
-- **Backend:** Node + Express, in `api/`
-- **Database:** a single JSON file, `api/data/db.json`
-- **Auth:** username and password (bcrypt), JWT, role-based access
+- **Angular 19** (standalone components, signals, new control flow)
+- **No server.** All data is stored in the browser's **localStorage**
+- Login with role-based screens
 
 ## Run it
 
 ```bash
-npm run setup     # installs root, api and web dependencies
-npm start         # API on :3000 and Angular on :4200
+npm run setup     # installs the Angular app's packages (first time only)
+npm start         # http://localhost:4200
 ```
 
-Open http://localhost:4200. The Angular dev server proxies `/api` to port 3000 (`web/proxy.conf.json`).
+The first time the app opens it creates the demo data in localStorage. There is nothing else to start.
 
-To reset the database to the demo data, run `npm run seed`. If `api/data/db.json` is missing, the API creates it on first start.
-
-### Troubleshooting
-
-- **Login fails with "Cannot reach the API on port 3000"**, or the browser console shows `500` on `/api/auth/login`: the Angular app is running but the API isn't. Run `npm start` in the project root (starts both), or `npm start` in `api/` in a second terminal. Check http://localhost:3000/api/health.
-- **"Port 3000 is already in use"**: another API instance is still running. Close it, or start with a different port and update `web/proxy.conf.json`.
-- Any other API error is printed in the API terminal with the request that caused it.
+To publish it, run `npm run build` and copy `web/dist/web/browser` to any static host (IIS, Nginx, GitHub Pages, Netlify). Configure the host to serve `index.html` for unknown paths so deep links work.
 
 ### Demo accounts
 
@@ -31,13 +24,13 @@ To reset the database to the demo data, run `npm run seed`. If `api/data/db.json
 | `admin`   | `Admin@123`   | Finance controller (admin) | Overview         |
 | `manager` | `Manager@123` | Branch manager             | Overview         |
 | `buyer`   | `Buyer@123`   | Procurement officer        | Supplier pricing |
-| `store`   | `Store@123`   | Warehouse keeper           | Inventory loss   |
 | `buyer2`  | `Buyer@123`   | Procurement officer, Kandy (scenario 10) | Supplier pricing |
+| `store`   | `Store@123`   | Warehouse keeper           | Stock and returns |
 | `accounts` | `Accounts@123` | Accounts payable | Supplier payments |
 | `cash.colombo`, `cash.kandy`, `cash.galle` | `Cash@123` | Cashiers | Cash reconciliation |
 | `sales.a` to `sales.d` | `Sales@123` | Sales staff (Employee A to D) | Sales discounts |
 
-Operational staff only see their own entry screen. Alerts, analytics and the overview are limited to admins and managers, so a suspect never sees the alert about them.
+Operational staff only see their own screens. Alerts, analytics and the overview are limited to admins and managers.
 
 ## Implemented scenarios
 
@@ -58,47 +51,46 @@ The overview groups the ten scenarios into four areas: purchasing and payables, 
 
 Every threshold can be changed on the **Detection rules** page (admin only). All sign-ins, entries, approvals and rule changes are written to an activity log.
 
+## How data is stored
+
+- The whole database is one JSON document in `localStorage` under the key `sentinel.db.v1`, about 150 KB with the demo data (browsers allow about 5 MB per site). It is saved after every change.
+- The signed-in user is kept under `sentinel.session` for 8 hours.
+- Passwords are stored as salted SHA-256 hashes, not plain text.
+- **Detection rules → Data in this browser** lets an admin download a JSON backup, restore one, or reset to the demo data.
+
+**Limits of browser storage**
+
+- Each browser on each computer has its own separate copy. Users on different PCs do not see each other's entries; for the demo, everyone signs in on the same browser.
+- Clearing the site's browsing data deletes everything, so download a backup first.
+- Anyone with access to the browser can edit the data in DevTools, so the controls (approval limits, independent approval, role checks) show how the system works but cannot be enforced. For real use, move `web/src/app/data/` behind a server or a hosted database with access rules.
+
 ## Project layout
 
 ```
-api/
-  server.js     REST endpoints, auth, role checks
-  rules.js      fraud rules for scenarios 1-3 (pure functions)
-  rules-ext.js  fraud rules for scenarios 4-10
-  engine.js     record creation + alert raising (shared by server and seed)
-  db.js         JSON file load / atomic save
-  seed.js       demo data from the brief
-  data/db.json  the database
 web/src/app/
-  core/         auth, guards, interceptor, API service, models, stores
-  shared/       risk gauge, trend chart, chips, pipes
-  pages/        one folder per screen: dashboard, procurement, three-way, payments,
-                collusion, inventory, sales, margins, refunds, cash, approvals, alerts, settings
+  data/               the back end, running in the browser
+    local-store.ts    loads and saves the database in localStorage; backup, restore, reset; password hashing
+    local-api.ts      every operation: validation, role checks, independent-approval rules
+    rules.ts          fraud rules for scenarios 1-3
+    rules-ext.ts      fraud rules for scenarios 4-10
+    engine.ts         creates records and raises or refreshes alerts
+    seed.ts           demo data from the brief
+  core/
+    api.service.ts    what the screens call; wraps local-api.ts in Observables
+    auth.service.ts   sign-in and the session
+    models.ts         types shared by screens and data layer
+  shared/             risk gauge, trend chart, chips, pipes
+  pages/              one folder per screen
 ```
 
-## API
+Screens only talk to `ApiService`. To move to a real back end later, replace its method bodies with `HttpClient` calls; the screens stay the same.
 
-All routes except login need `Authorization: Bearer <token>`. The main ones:
+## Troubleshooting
 
-| Area | Routes |
-|---|---|
-| Auth | `POST /api/auth/login` |
-| Overview | `GET /api/dashboard`, `GET /api/alerts`, `PATCH /api/alerts/:id` |
-| Scenario 1 | `GET/POST /api/purchases`, `GET /api/suppliers/risk` |
-| Scenario 2 | `GET/POST /api/stock-counts`, `GET/POST /api/stock-returns` |
-| Scenario 3 | `GET/POST /api/invoices`, `POST /api/invoices/:id/decision`, `GET /api/sales/patterns` |
-| Scenario 4 | `GET /api/three-way`, `POST /api/receipts`, `POST /api/supplier-invoices` (+ `/preview`) |
-| Scenarios 5, 9 | `GET/POST /api/payments` (+ `/preview`), `POST /api/payments/:id/decision`, `GET /api/suppliers`, `PUT /api/suppliers/:id/bank`, `POST /api/suppliers/:id/bank/verify` |
-| Scenario 6 | `GET/POST /api/cash-ups` |
-| Scenario 7 | `GET/POST /api/refunds` (+ `/preview`), `POST /api/refunds/:id/decision`, `GET /api/refunds/patterns` |
-| Scenario 8 | `GET /api/margins` |
-| Scenario 10 | `GET /api/collusion`, `POST /api/quotations` |
-| Settings | `GET/PUT /api/settings`, `GET /api/audit` |
-
-Every decision route refuses a decision from the person who raised the record.
+- **"This browser blocks local storage"**: private/incognito mode or site settings are blocking storage. Allow it for the site and reload.
+- **"Browser storage is full"**: download a backup, then reset the demo data.
+- **Data looks wrong or out of date**: Detection rules → Reset demo data, or in DevTools run `localStorage.removeItem('sentinel.db.v1')` and reload.
 
 ## Adding more scenarios
 
-New checks (for example counterfeit parts or accounting manipulation) follow the same pattern: an `evaluateX` / `xAlerts` pair in `rules-ext.js`, an `addX` in `engine.js`, a route in `server.js`, a page under `web/src/app/pages/`, and the scenario added to `AREAS` in `server.js` and `web/src/app/core/models.ts`. Alerts, the overview and approvals are shared.
-
-> The JSON file database suits a demo or a single-user pilot. For production, replace `db.js` with a real database; the rest of the API doesn't need to change.
+Add an `evaluateX` / `xAlerts` pair to `rules-ext.ts`, an `addX` to `engine.ts`, a method in `local-api.ts` and `api.service.ts`, a page under `pages/`, and the scenario in `AREAS` in `local-api.ts` and `core/models.ts`. Alerts, the overview and approvals are shared.
