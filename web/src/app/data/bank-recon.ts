@@ -222,7 +222,7 @@ export function sampleStatementCsv(d: Db): string {
   const money = (n: number) => (n ? `"${n.toLocaleString('en-US', { minimumFractionDigits: 2 })}"` : '');
   const dmy = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
   const out = [
-    'Lanka Auto Spares (Pvt) Ltd - Current Account 1002 7788 9900',
+    'Ayesha Motors - Current Account 1002 7788 9900',
     'Statement period: 01/12/2026 to 07/12/2026',
     '',
     'Txn Date,Value Date,Description,Cheque/Ref No,Debit,Credit,Balance',

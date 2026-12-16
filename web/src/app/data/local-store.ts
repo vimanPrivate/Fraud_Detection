@@ -8,7 +8,7 @@ const COLLECTIONS = [
   'users', 'branches', 'warehouses', 'suppliers', 'parts', 'purchases', 'receipts', 'supplierInvoices', 'payments',
   'quotations', 'stockCounts', 'stockReturns', 'invoices', 'refunds', 'cashUps', 'alerts', 'auditLog', 'bankStatements',
 ];
-const SCHEMA = 2;
+const SCHEMA = 3;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Db = any;
@@ -116,7 +116,16 @@ export class LocalStore {
  * Returns true when something changed and the data should be saved.
  */
 function migrate(d: Db): boolean {
-  if ((d.meta?.schema ?? 1) >= SCHEMA) return false;
+  const from = d.meta?.schema ?? 1;
+  if (from >= SCHEMA) return false;
+  if (from < 2) migrateTo2(d);
+  // Schema 3: the shop is Ayesha Motors.
+  if (!d.meta?.company || d.meta.company === 'Lanka Auto Spares (Pvt) Ltd') d.meta = { ...d.meta, company: 'Ayesha Motors' };
+  d.meta = { ...d.meta, schema: SCHEMA };
+  return true;
+}
+
+function migrateTo2(d: Db) {
   // Schema 2: invoice approval options, bank reconciliation, Kandy and Galle branch managers.
   d.settings.approvals ??= { allSalesInvoices: false, supplierInvoices: false, sameBranchOnly: false };
   d.settings.bank ??= { dateWindowDays: 3, amountToleranceLkr: 0, bankChargeMaxLkr: 5000 };
@@ -133,8 +142,6 @@ function migrate(d: Db): boolean {
     si.approval ??= null;
   }
   for (const inv of d.invoices) inv.approvalReason ??= inv.evaluation?.needsApproval ? 'DISCOUNT' : null;
-  d.meta = { ...d.meta, schema: SCHEMA };
-  return true;
 }
 
 function demoPassword(u: { username: string; role: string }) {

@@ -16,7 +16,7 @@ export const BRANCH_MANAGERS = [
  *  and hashed by the store before anything is saved. */
 export function buildSeed() {
 const data = {
-  meta: { company: 'Lanka Auto Spares (Pvt) Ltd', currency: 'LKR', seededAt: new Date().toISOString(), schema: 2 },
+  meta: { company: 'Ayesha Motors', currency: 'LKR', seededAt: new Date().toISOString(), schema: 3 },
   settings: {
     procurement: { warnVariancePct: 10, highVariancePct: 25, zScoreLimit: 3, repeatSupplierCount: 2 },
     inventory: { tolerancePct: 2, highVariancePct: 10 },
