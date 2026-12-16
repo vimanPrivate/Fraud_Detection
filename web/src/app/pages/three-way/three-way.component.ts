@@ -42,6 +42,7 @@ export class ThreeWayComponent {
     return {
       checked: inv.length,
       blocked: blocked.length,
+      waiting: inv.filter((i) => i.status === 'PENDING_APPROVAL').length,
       stopped: blocked.reduce((a, i) => a + i.evaluation.overpayment, 0),
       awaiting: this.orders().filter((o) => o.receivedQty < o.qty).length,
     };
@@ -112,6 +113,7 @@ export class ThreeWayComponent {
         this.saving.set(false);
         this.drawer.set(null);
         if (record.status === 'MATCHED') this.toast.show('ok', `${record.invoiceNo} matched`, 'Order, goods received and invoice agree. Cleared for payment.');
+        else if (record.status === 'PENDING_APPROVAL') this.toast.show('info', `${record.invoiceNo} matched, waiting for approval`, 'A branch manager must approve it before it is paid.', 7000);
         else this.toast.show('high', `${record.invoiceNo} blocked`, `Does not match what was ordered and received. Potential overpayment Rs. ${record.evaluation.overpayment.toLocaleString()}.`, 7000);
         this.inv = { ...this.inv, purchaseId: '', invoiceNo: '', invoicedQty: 0, unitPrice: 0 };
         this.preview.set(null);

@@ -42,11 +42,12 @@ export class ShellComponent {
     { group: 'Inventory', items: [
       { path: '/inventory', label: 'Stock and returns', icon: 'warehouse', roles: ['admin', 'manager', 'storekeeper'] },
     ] },
-    { group: 'Sales and cash', items: [
+    { group: 'Sales, cash and bank', items: [
       { path: '/sales', label: 'Sales discounts', icon: 'receipt', roles: ['admin', 'manager', 'sales'] },
       { path: '/margins', label: 'Margins', icon: 'trending-down', roles: ['admin', 'manager'] },
       { path: '/refunds', label: 'Refunds', icon: 'undo-2', roles: ['admin', 'manager', 'sales', 'cashier'] },
       { path: '/cash', label: 'Cash reconciliation', icon: 'banknote', roles: ['admin', 'manager', 'cashier'] },
+      { path: '/bank-reconciliation', label: 'Bank reconciliation', icon: 'file-spreadsheet', roles: ['admin', 'manager'] },
     ] },
     { group: 'Configure', items: [
       { path: '/settings', label: 'Detection rules', icon: 'sliders-horizontal', roles: ['admin', 'manager'] },

@@ -6,7 +6,7 @@ import { LookupStore } from '../../core/lookup.store';
 import { ToastService } from '../../core/toast.service';
 import { CountsStore } from '../../core/counts.store';
 import { errorMessage } from '../../data/api-error';
-import { HoldReason, Invoice, Payment, Refund, RefundCheck } from '../../core/models';
+import { HoldReason, Invoice, Payment, Refund, RefundCheck, SupplierInvoice, OrderStatus } from '../../core/models';
 import { ActivatedRoute } from '@angular/router';
 import { REFUND_CHECKS } from '../refunds/refunds.component';
 import { UI } from '../../shared/ui';
@@ -28,7 +28,16 @@ export class ApprovalsComponent {
   all = signal<Invoice[]>([]);
   refunds = signal<Refund[]>([]);
   payments = signal<Payment[]>([]);
-  tab = signal<'discounts' | 'refunds' | 'payments'>((this.route.snapshot.queryParamMap.get('tab') as 'refunds') || 'discounts');
+  tab = signal<'discounts' | 'supplier' | 'refunds' | 'payments'>((this.route.snapshot.queryParamMap.get('tab') as 'refunds') || 'discounts');
+  supplierInvoices = signal<SupplierInvoice[]>([]);
+  orders = signal<OrderStatus[]>([]);
+  confirms: Record<string, boolean> = {};
+  rulesApprovals = computed(() => this.lk.settings()!.approvals);
+  waitingSupplier = computed(() =>
+    this.supplierInvoices()
+      .filter((x) => x.status === 'PENDING_APPROVAL' || x.status === 'BLOCKED')
+      .sort((a, b) => (a.status === b.status ? b.createdAt.localeCompare(a.createdAt) : a.status === 'BLOCKED' ? -1 : 1))
+  );
   overrides: Record<string, boolean> = {};
   refundChecks = REFUND_CHECKS;
   pendingRefunds = computed(() => this.refunds().filter((r) => r.status === 'PENDING_APPROVAL'));
@@ -54,6 +63,46 @@ export class ApprovalsComponent {
     this.api.invoices().subscribe((r) => this.all.set(r));
     this.api.refunds().subscribe((r) => this.refunds.set(r));
     this.api.payments().subscribe((r) => this.payments.set(r));
+    this.api.threeWay().subscribe((r) => {
+      this.supplierInvoices.set(r.invoices);
+      this.orders.set(r.orders);
+    });
+  }
+
+  /** With "same branch only" on, a manager can't decide on another branch's records. */
+  otherBranch(branchId: string | null | undefined) {
+    const u = this.auth.user();
+    return !!this.rulesApprovals()?.sameBranchOnly && u?.role === 'manager' && !!branchId && branchId !== u.branchId;
+  }
+  order(id: string) { return this.orders().find((o) => o.id === id); }
+  partialAmount(si: SupplierInvoice) {
+    return Math.min(si.invoicedQty, si.evaluation.payableQty) * Math.min(si.unitPrice, si.evaluation.poPrice);
+  }
+
+  decideSupplier(si: SupplierInvoice, decision: 'APPROVED' | 'REJECTED' | 'PARTIAL' | 'OVERRIDE') {
+    const note = (this.notes[si.id] || '').trim();
+    if (decision === 'REJECTED' && !note) return this.errors.update((e) => ({ ...e, [si.id]: 'Add a reason before rejecting.' }));
+    if (decision === 'OVERRIDE' && (!this.confirms[si.id] || note.length < 10))
+      return this.errors.update((e) => ({ ...e, [si.id]: 'To pay in full, explain why in the note and tick the box.' }));
+    this.errors.update((e) => ({ ...e, [si.id]: '' }));
+    this.busy.set(si.id);
+    this.api.decideSupplierInvoice(si.id, { decision, note, confirmed: !!this.confirms[si.id] }).subscribe({
+      next: (r) => {
+        this.busy.set(null);
+        const amt = r.approval?.approvedAmount ?? 0;
+        const msg: Record<string, [string, string]> = {
+          APPROVED: ['ok', `${r.invoiceNo} approved for payment`],
+          PARTIALLY_APPROVED: ['ok', `${r.invoiceNo}: received part approved`],
+          OVERRIDDEN: ['medium', `${r.invoiceNo} approved in full despite the mismatch`],
+          REJECTED: ['info', `${r.invoiceNo} rejected`],
+        };
+        const [kind, title] = msg[r.status] ?? ['ok', r.invoiceNo];
+        this.toast.show(kind as 'ok', title, amt ? `Rs. ${amt.toLocaleString()} can be paid.` : 'Nothing will be paid.');
+        this.load();
+        this.counts.refresh();
+      },
+      error: (e) => { this.busy.set(null); this.errors.update((x) => ({ ...x, [si.id]: errorMessage(e) })); },
+    });
   }
 
   refundState(r: Refund, k: RefundCheck) {
@@ -131,8 +180,10 @@ export class ApprovalsComponent {
     this.api.decideInvoice(inv.id, decision, note).subscribe({
       next: (r) => {
         this.busy.set(null);
-        this.toast.show(decision === 'APPROVED' ? 'ok' : 'info', decision === 'APPROVED' ? `${r.number} approved` : `${r.number} discount rejected`,
-          decision === 'APPROVED' ? 'The invoice can now be completed. The alert stays open for investigation.' : 'The salesperson must re-issue the invoice within policy.');
+        this.toast.show(decision === 'APPROVED' ? 'ok' : 'info', decision === 'APPROVED' ? `${r.number} approved` : `${r.number} rejected`,
+          decision === 'APPROVED'
+            ? inv.approvalReason === 'DISCOUNT' ? 'The invoice can now be completed. The discount alert stays open for investigation.' : 'The invoice can now be completed.'
+            : inv.approvalReason === 'DISCOUNT' ? 'The salesperson must re-issue the invoice within policy.' : 'The invoice will not be completed.');
         this.load();
         this.counts.refresh();
       },

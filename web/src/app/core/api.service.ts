@@ -4,7 +4,7 @@ import {
   CashUp, CollusionRow, MarginRow, OrderStatus, Payment, Quotation, Receipt, Refund, RefundEvaluation, RefundPattern,
   StockReturn, SupplierDetail, SupplierInvoice, ThreeWayEvaluation, HoldReason, Risk,
   AuditEntry, Dashboard, EmployeePattern, FraudAlert, Invoice, Lookups, Purchase,
-  PurchaseEvaluation, RepeatCustomer, Settings, StockCount, SupplierRisk, User,
+  PurchaseEvaluation, RepeatCustomer, Settings, StockCount, SupplierRisk, User, BankStatement,
 } from './models';
 import { LocalApi } from '../data/local-api';
 import { ApiError } from '../data/api-error';
@@ -76,6 +76,18 @@ export class ApiService {
   createSupplierInvoice(body: Partial<SupplierInvoice>) {
     return this.run((u) => this.local.createSupplierInvoice(u, body) as { record: SupplierInvoice; alerts: FraudAlert[] });
   }
+
+  decideSupplierInvoice(id: string, body: { decision: 'APPROVED' | 'REJECTED' | 'PARTIAL' | 'OVERRIDE'; note: string; confirmed?: boolean }) {
+    return this.run((u) => this.local.decideSupplierInvoice(u, id, body) as SupplierInvoice);
+  }
+
+  /* Scenario 11 */
+  bankStatements() { return this.run((u) => this.local.bankStatements(u) as BankStatement[]); }
+  importBankStatement(body: { fileName: string; account: string; lines: unknown[] }) {
+    return this.run((u) => this.local.importBankStatement(u, body) as { record: BankStatement; alerts: FraudAlert[] });
+  }
+  deleteBankStatement(id: string) { return this.run((u) => this.local.deleteBankStatement(u, id)); }
+  sampleStatement() { return this.run((u) => this.local.sampleStatement(u)); }
 
   /* Scenarios 5 + 9 */
   suppliers() { return this.run((u) => this.local.suppliers(u) as SupplierDetail[]); }

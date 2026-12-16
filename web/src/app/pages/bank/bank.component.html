@@ -1,0 +1,213 @@
+<div class="page">
+  <header class="page-head">
+    <div>
+      <h1>Bank reconciliation</h1>
+      <p>
+        Upload the bank statement and every line is matched to the books: money in against cashiers' recorded deposits,
+        money out against supplier payments. What doesn't agree becomes an alert.
+      </p>
+    </div>
+    <div class="tools">
+      <button class="btn" (click)="downloadSample()"><lucide-icon name="download" [size]="16" />Sample statement</button>
+      @if (canUpload) { <button class="btn primary" (click)="openUpload()"><lucide-icon name="file-up" [size]="16" />Upload statement</button> }
+    </div>
+  </header>
+
+  @if (!current()) {
+    <section class="panel empty-state">
+      <lucide-icon name="file-spreadsheet" [size]="32" />
+      <h2>No statement uploaded yet</h2>
+      <p class="muted">
+        Export the statement from internet banking as CSV or Excel (.xlsx) and upload it here.
+        To try it out, download the sample statement and upload that; it contains five planted problems.
+      </p>
+      @if (canUpload) {
+        <button class="btn primary" (click)="openUpload()"><lucide-icon name="file-up" [size]="16" />Upload statement</button>
+      } @else {
+        <p class="muted">Only an administrator can upload statements.</p>
+      }
+    </section>
+  } @else {
+    @if (current(); as st) {
+      @if (statements().length > 1) {
+        <div class="picker">
+          <span class="muted">Statement</span>
+          <select class="input pill" [ngModel]="st.id" (ngModelChange)="selectedId.set($event); confirmDelete.set(false)" aria-label="Statement">
+            @for (s of statements(); track s.id) { <option [value]="s.id">{{ s.fileName }}, {{ s.periodFrom | when }} to {{ s.periodTo | when }}</option> }
+          </select>
+        </div>
+      }
+
+      <section class="stats">
+        <div><span>Period</span><b class="display-num period">{{ st.periodFrom | when }} to {{ st.periodTo | when }}</b></div>
+        <div><span>Lines matched</span><b class="display-num">{{ st.totals.matched }} / {{ st.lines.length }} <small class="muted">({{ matchedPct() }}%)</small></b></div>
+        <div><span>Money in / out</span><b class="display-num io">{{ st.totals.credits | lkr: true }} / {{ st.totals.debits | lkr: true }}</b></div>
+        <div><span>Exceptions</span><b class="display-num" [class.high]="st.totals.exceptions">{{ st.totals.exceptions }}</b></div>
+      </section>
+
+      @if (groups().length) {
+        <section class="panel">
+          <div class="panel-head">
+            <div><h2>What doesn't agree</h2><p>Each item below is also an alert on the Alerts page</p></div>
+          </div>
+          <div class="panel-body exceptions">
+            @for (g of groups(); track g.key) {
+              <div class="ex-group" [class]="'ex-group ' + g.cls">
+                <h3><span class="dot"></span>{{ g.title }} <em>{{ g.items.length }}</em></h3>
+                <ul>
+                  @for (i of g.items; track $index) {
+                    <li>
+                      <span class="d num">{{ i.date | when }}</span>
+                      <div><b>{{ i.text }}</b><small>{{ i.note }}</small></div>
+                      <span class="a num">{{ i.amount | lkr }}</span>
+                    </li>
+                  }
+                </ul>
+              </div>
+            }
+          </div>
+        </section>
+      } @else {
+        <div class="callout"><lucide-icon name="circle-check" [size]="18" /><div>Every line on this statement agrees with the records.</div></div>
+      }
+
+      <section class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>Statement lines</h2>
+            <p>{{ st.fileName }}@if (st.account) {, {{ st.account }}}, uploaded {{ st.uploadedAt | when: true }} by {{ lk.userName(st.uploadedBy) }}</p>
+          </div>
+          <div class="tools">
+            <div class="seg" role="group" aria-label="Filter">
+              <button [class.on]="filter() === 'exceptions'" (click)="filter.set('exceptions')">Exceptions</button>
+              <button [class.on]="filter() === 'all'" (click)="filter.set('all')">All lines</button>
+            </div>
+            @if (canUpload) {
+              @if (!confirmDelete()) {
+                <button class="btn sm ghost" (click)="confirmDelete.set(true)"><lucide-icon name="trash-2" [size]="14" />Delete</button>
+              } @else {
+                <span class="confirm-del">Delete this statement and dismiss its alerts?
+                  <button class="btn sm danger" (click)="deleteStatement(st)">Delete</button>
+                  <button class="btn sm ghost" (click)="confirmDelete.set(false)">Cancel</button>
+                </span>
+              }
+            }
+          </div>
+        </div>
+        <div class="panel-body table-wrap">
+          <table class="data">
+            <thead><tr><th>Date</th><th>Description</th><th class="r">Money out</th><th class="r">Money in</th><th>Result</th><th>Matched to</th></tr></thead>
+            <tbody>
+              @for (l of lines(); track l.id) {
+                <tr [class]="'flag-' + (status(l.status).cls === 'ok' || status(l.status).cls === 'neutral' ? 'none' : status(l.status).cls)">
+                  <td class="num">{{ l.date | when }}</td>
+                  <td class="desc"><div class="cell-main">{{ l.description }}</div>@if (l.reference) {<div class="cell-sub">Ref {{ l.reference }}</div>}</td>
+                  <td class="r">{{ l.debit ? (l.debit | lkr) : '' }}</td>
+                  <td class="r">{{ l.credit ? (l.credit | lkr) : '' }}</td>
+                  <td><span class="chip" [class]="'chip ' + status(l.status).cls">{{ status(l.status).text }}</span></td>
+                  <td class="note">
+                    @if (l.match) { <a [routerLink]="matchPath(l)" class="num">{{ l.match.id }}</a> }
+                    <span class="muted">{{ l.note }}</span>
+                  </td>
+                </tr>
+              } @empty {
+                <tr><td colspan="6" class="empty">No exceptions. Switch to All lines to see the matched ones.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    }
+  }
+</div>
+
+@if (drawer()) {
+  <div class="drawer-scrim" (click)="drawer.set(false)"></div>
+  <aside class="panel form-panel drawer wide" role="dialog" aria-modal="true" aria-label="Upload bank statement" (keydown.escape)="drawer.set(false)">
+    <div class="panel-head">
+      <div><h2>Upload bank statement</h2><p>CSV or Excel (.xlsx) exported from internet banking.</p></div>
+      <button type="button" class="btn ghost sm close" (click)="drawer.set(false)" aria-label="Close"><lucide-icon name="x" [size]="18" /></button>
+    </div>
+    <div class="panel-body wizard">
+      <label class="drop" [class.over]="dragging()" (dragover)="$event.preventDefault(); dragging.set(true)" (dragleave)="dragging.set(false)" (drop)="onDrop($event)">
+        <lucide-icon name="file-spreadsheet" [size]="26" />
+        @if (fileName()) {
+          <b>{{ fileName() }}</b><span class="muted">{{ grid().length }} rows read. Drop another file to replace it.</span>
+        } @else {
+          <b>{{ reading() ? 'Reading…' : 'Drop the statement here, or click to choose' }}</b>
+          <span class="muted">.csv or .xlsx, up to 5 MB. In Excel you can also use Save As &gt; CSV.</span>
+        }
+        <input type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" (change)="onPick($event)" hidden />
+      </label>
+
+      @if (grid().length) {
+        <div class="map">
+          <h3>Check the columns</h3>
+          <div class="map-grid">
+            <label class="field">
+              <span>Column headings are on row</span>
+              <select class="input" [ngModel]="headerRow()" (ngModelChange)="setHeaderRow($event)">
+                @for (r of grid().slice(0, 15); track $index; let i = $index) { <option [value]="i">{{ i + 1 }}: {{ r.join(' | ').slice(0, 60) }}</option> }
+              </select>
+            </label>
+            <label class="field">
+              <span>Amounts are in</span>
+              <select class="input" [ngModel]="amountMode()" (ngModelChange)="amountMode.set($event)">
+                <option value="split">Separate debit and credit columns</option>
+                <option value="signed">One amount column (minus = money out)</option>
+              </select>
+            </label>
+            @for (f of visibleFields(); track f.key) {
+              <label class="field">
+                <span>{{ f.label }}@if (f.optional) { <small>(optional)</small> }</span>
+                <select class="input" [ngModel]="mapping()[f.key] ?? ''" (ngModelChange)="setMap(f.key, $event)">
+                  <option value="">Not in this file</option>
+                  @for (h of headers(); track $index; let i = $index) { <option [value]="i">{{ h }}</option> }
+                </select>
+              </label>
+            }
+            <label class="field">
+              <span>Dates are written</span>
+              <select class="input" [ngModel]="dateFormat()" (ngModelChange)="dateFormat.set($event)">
+                <option value="DMY">Day/Month/Year (31/12/2026)</option>
+                <option value="MDY">Month/Day/Year (12/31/2026)</option>
+                <option value="YMD">Year-Month-Day (2026-12-31)</option>
+              </select>
+            </label>
+            <label class="field"><span>Account <small>(optional)</small></span><input class="input" [(ngModel)]="account" placeholder="e.g. Current account 1002 7788 9900" /></label>
+          </div>
+        </div>
+
+        @if (parsed().ready) {
+          <div class="preview">
+            <h3>Preview <span class="muted">{{ parsed().lines.length }} transactions, {{ parsedTotals().from | when }} to {{ parsedTotals().to | when }}</span></h3>
+            <table class="data mini">
+              <thead><tr><th>Date</th><th>Description</th><th class="r">Out</th><th class="r">In</th></tr></thead>
+              <tbody>
+                @for (l of parsed().lines.slice(0, 6); track $index) {
+                  <tr><td class="num">{{ l.date }}</td><td class="desc">{{ l.description }}</td><td class="r">{{ l.debit ? (l.debit | lkr) : '' }}</td><td class="r">{{ l.credit ? (l.credit | lkr) : '' }}</td></tr>
+                }
+              </tbody>
+              <tfoot><tr><td colspan="2">Total</td><td class="r">{{ parsedTotals().out | lkr }}</td><td class="r">{{ parsedTotals().in | lkr }}</td></tr></tfoot>
+            </table>
+            @if (parsed().errors.length) {
+              <details class="skipped">
+                <summary>{{ parsed().errors.length }} row{{ parsed().errors.length > 1 ? 's' : '' }} skipped</summary>
+                <ul>@for (e of parsed().errors.slice(0, 20); track $index) { <li>{{ e }}</li> }</ul>
+              </details>
+            }
+          </div>
+        } @else {
+          <p class="form-error">Choose the date column and the amount column{{ amountMode() === 'split' ? 's' : '' }}.</p>
+        }
+      }
+
+      @if (uploadError()) { <p class="form-error">{{ uploadError() }}</p> }
+
+      <button class="btn primary full" (click)="importStatement()" [disabled]="saving() || !parsed().lines.length">
+        <lucide-icon name="file-up" [size]="16" />
+        {{ saving() ? 'Reconciling…' : parsed().lines.length ? 'Import and reconcile ' + parsed().lines.length + ' transactions' : 'Import and reconcile' }}
+      </button>
+    </div>
+  </aside>
+}

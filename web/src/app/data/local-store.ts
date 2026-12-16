@@ -1,13 +1,14 @@
 import { Injectable, NgZone, inject } from '@angular/core';
-import { buildSeed } from './seed';
+import { BRANCH_MANAGERS, buildSeed } from './seed';
 import { ApiError } from './api-error';
 
 /** The whole database is one JSON document in localStorage under this key. */
 export const DB_KEY = 'sentinel.db.v1';
 const COLLECTIONS = [
   'users', 'branches', 'warehouses', 'suppliers', 'parts', 'purchases', 'receipts', 'supplierInvoices', 'payments',
-  'quotations', 'stockCounts', 'stockReturns', 'invoices', 'refunds', 'cashUps', 'alerts', 'auditLog',
+  'quotations', 'stockCounts', 'stockReturns', 'invoices', 'refunds', 'cashUps', 'alerts', 'auditLog', 'bankStatements',
 ];
+const SCHEMA = 2;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Db = any;
@@ -44,6 +45,7 @@ export class LocalStore {
         if (!Array.isArray(parsed.users) || !parsed.settings) throw new Error('missing users or settings');
         for (const k of COLLECTIONS) parsed[k] ??= [];
         this.state = parsed;
+        if (migrate(parsed)) this.save();
         return this.state;
       } catch (err) {
         console.warn('Stored data could not be read, recreating demo data.', err);
@@ -86,6 +88,7 @@ export class LocalStore {
     if (!Array.isArray(parsed?.users) || !parsed.users.length || !parsed.settings)
       throw new ApiError(400, 'That file is not a Sentinel backup: it has no users or settings.');
     for (const k of COLLECTIONS) parsed[k] ??= [];
+    migrate(parsed);
     // A backup from the old server version has bcrypt hashes; give those users their demo password.
     for (const u of parsed.users) if (!u.passwordSalt) setPassword(u, demoPassword(u));
     const previous = this.state;
@@ -108,7 +111,34 @@ export class LocalStore {
   }
 }
 
+/**
+ * Upgrades data saved by an older version of the app, in place.
+ * Returns true when something changed and the data should be saved.
+ */
+function migrate(d: Db): boolean {
+  if ((d.meta?.schema ?? 1) >= SCHEMA) return false;
+  // Schema 2: invoice approval options, bank reconciliation, Kandy and Galle branch managers.
+  d.settings.approvals ??= { allSalesInvoices: false, supplierInvoices: false, sameBranchOnly: false };
+  d.settings.bank ??= { dateWindowDays: 3, amountToleranceLkr: 0, bankChargeMaxLkr: 5000 };
+  for (const m of BRANCH_MANAGERS) {
+    if (d.users.some((u: { id: string; username: string }) => u.id === m.id || u.username === m.username)) continue;
+    const u: Db = { ...m };
+    setPassword(u, 'Manager@123');
+    d.users.push(u);
+  }
+  const colombo = d.users.find((u: { id: string; title: string }) => u.id === 'U002' && u.title === 'Branch Manager');
+  if (colombo) colombo.title = 'Branch Manager, Colombo';
+  for (const si of d.supplierInvoices) {
+    si.branchId ??= d.purchases.find((p: { id: string }) => p.id === si.purchaseId)?.branchId ?? null;
+    si.approval ??= null;
+  }
+  for (const inv of d.invoices) inv.approvalReason ??= inv.evaluation?.needsApproval ? 'DISCOUNT' : null;
+  d.meta = { ...d.meta, schema: SCHEMA };
+  return true;
+}
+
 function demoPassword(u: { username: string; role: string }) {
+  if (u.role === 'manager') return 'Manager@123';
   return ({ admin: 'Admin@123', manager: 'Manager@123', buyer: 'Buyer@123', buyer2: 'Buyer@123', store: 'Store@123', accounts: 'Accounts@123' } as Record<string, string>)[u.username]
     ?? (u.role === 'cashier' ? 'Cash@123' : 'Sales@123');
 }

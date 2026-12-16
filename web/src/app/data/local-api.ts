@@ -5,6 +5,7 @@ import * as rulesModule from './rules';
 import * as extModule from './rules-ext';
 import { ApiError } from './api-error';
 import { LocalStore, checkPassword } from './local-store';
+import { reconAlerts, reconcile, sampleStatementCsv } from './bank-recon';
 import { Role, User } from '../core/models';
 
 type Body = Record<string, any>;
@@ -33,7 +34,7 @@ const AREAS: Record<string, string[]> = {
   PURCHASING: ['PROCUREMENT', 'THREE_WAY', 'DUPLICATE_PAYMENT', 'BANK_CHANGE', 'COLLUSION'],
   INVENTORY: ['INVENTORY'],
   SALES: ['DISCOUNT', 'REFUND', 'MARGIN'],
-  CASH: ['CASH'],
+  CASH: ['CASH', 'BANK_RECON'],
 };
 const VERIFY_METHODS = ['Phone call to the registered number', 'Visit to the registered office', 'Letter to the registered address'];
 
@@ -180,7 +181,8 @@ export class LocalApi {
     if (Number(b['discount']) < 0 || Number(b['discount']) > gross) throw new ApiError(400, 'Discount must be between zero and the invoice value.');
     return this.commit(() => {
       const salespersonId = u.role === 'sales' ? u.id : b['salespersonId'] || u.id;
-      const r = engine.addInvoice(this.d, { ...b, salespersonId, branchId: u.branchId }, now());
+      const branchId = this.d.users.find((x: any) => x.id === salespersonId)?.branchId ?? u.branchId;
+      const r = engine.addInvoice(this.d, { ...b, salespersonId, branchId }, now());
       engine.audit(this.d, u.id, r.record.status === 'PENDING_APPROVAL' ? 'INVOICE_HELD' : 'INVOICE_COMPLETED',
         `${r.record.number} · ${r.record.evaluation.discountRate}% discount`);
       return out(r);
@@ -193,9 +195,10 @@ export class LocalApi {
     const inv = d.invoices.find((i: any) => i.id === id);
     if (!inv) throw new ApiError(404, 'Invoice not found.');
     if (inv.status !== 'PENDING_APPROVAL') throw new ApiError(409, 'This invoice is not waiting for approval.');
-    if (inv.salespersonId === u.id) throw new ApiError(403, 'You cannot approve a discount on your own invoice.');
+    if (inv.salespersonId === u.id) throw new ApiError(403, 'You cannot approve your own invoice.');
+    this.checkBranch(u, inv.branchId);
     const decision = b['decision'] === 'APPROVED' ? 'APPROVED' : 'REJECTED';
-    if (decision === 'REJECTED' && !b['note']) throw new ApiError(400, 'Add a reason for rejecting the discount.');
+    if (decision === 'REJECTED' && !b['note']) throw new ApiError(400, inv.approvalReason === 'DISCOUNT' ? 'Add a reason for rejecting the discount.' : 'Add a reason for rejecting the invoice.');
     return this.commit(() => {
       inv.status = decision;
       inv.approval = { by: u.id, at: now(), decision, note: b['note'] || '' };
@@ -205,12 +208,19 @@ export class LocalApi {
         alert.notes.push({ at: now(), by: u.id, text: `Discount ${decision.toLowerCase()} by ${u.name}. ${b['note'] || ''}`.trim() });
         alert.updatedAt = now();
       }
-      engine.audit(d, u.id, `DISCOUNT_${decision}`, `${inv.number} · ${inv.evaluation.discountRate}%`);
+      engine.audit(d, u.id, inv.approvalReason === 'DISCOUNT' ? `DISCOUNT_${decision}` : `INVOICE_${decision}`, `${inv.number} · ${inv.evaluation.discountRate}%`);
       return out(inv);
     });
   }
 
   salesPatterns(u: User) { allow(u, 'admin', 'manager'); return out(rules.salesPatterns(this.d)); }
+
+  /** With "same branch only" on, a manager may only decide on their own branch's records. Admins always can. */
+  private checkBranch(u: User, branchId: string | null | undefined) {
+    if (!this.d.settings.approvals?.sameBranchOnly || u.role === 'admin' || !branchId || branchId === u.branchId) return;
+    const name = this.d.branches.find((x: any) => x.id === branchId)?.name ?? branchId;
+    throw new ApiError(403, `Only the ${name} branch manager can approve this.`);
+  }
 
   /* ------------------------ 4: three-way match ------------------------ */
   threeWay(u: User) {
@@ -259,6 +269,109 @@ export class LocalApi {
         `${r.record.invoiceNo} · Rs. ${r.record.amount}`);
       return out(r);
     });
+  }
+
+  /**
+   * Manager decision on a supplier invoice.
+   *  - Waiting for approval (clean match): APPROVED or REJECTED.
+   *  - Blocked by the three-way match: PARTIAL (pay only what was received at the
+   *    order price), OVERRIDE (pay in full, reason and confirmation required) or REJECTED.
+   */
+  decideSupplierInvoice(u: User, id: string, b: Body) {
+    allow(u, 'admin', 'manager');
+    const d = this.d;
+    const si = d.supplierInvoices.find((x: any) => x.id === id);
+    if (!si) throw new ApiError(404, 'Supplier invoice not found.');
+    if (!['PENDING_APPROVAL', 'BLOCKED'].includes(si.status)) throw new ApiError(409, 'This invoice is not waiting for a decision.');
+    if (si.enteredBy === u.id) throw new ApiError(403, 'You entered this invoice, so someone else must decide.');
+    this.checkBranch(u, si.branchId);
+    const note = String(b['note'] || '').trim();
+    const decision = String(b['decision']);
+    let status: string;
+    let approvedAmount = 0;
+    if (decision === 'REJECTED') {
+      if (!note) throw new ApiError(400, 'Add a reason for rejecting the invoice.');
+      status = 'REJECTED';
+    } else if (si.status === 'PENDING_APPROVAL' && decision === 'APPROVED') {
+      status = 'APPROVED';
+      approvedAmount = si.amount;
+    } else if (si.status === 'BLOCKED' && decision === 'PARTIAL') {
+      const ev = si.evaluation;
+      const qty = Math.min(si.invoicedQty, ev.payableQty);
+      if (!qty) throw new ApiError(409, 'Nothing on this invoice has been received yet, so there is nothing to approve.');
+      status = 'PARTIALLY_APPROVED';
+      approvedAmount = qty * Math.min(si.unitPrice, ev.poPrice);
+    } else if (si.status === 'BLOCKED' && decision === 'OVERRIDE') {
+      if (note.length < 10) throw new ApiError(400, 'Explain why you are paying an invoice that fails the three-way match (at least a sentence).');
+      if (!b['confirmed']) throw new ApiError(400, 'Confirm that you accept the overpayment risk.');
+      status = 'OVERRIDDEN';
+      approvedAmount = si.amount;
+    } else {
+      throw new ApiError(400, 'That decision is not available for this invoice.');
+    }
+    return this.commit(() => {
+      si.status = status;
+      si.approval = { by: u.id, at: now(), decision: status, note, approvedAmount };
+      d.alerts
+        .filter((a: any) => a.key === `THREE-WAY:${si.id}` && ['OPEN', 'INVESTIGATING'].includes(a.status))
+        .forEach((a: any) => {
+          // Paying in full despite the mismatch keeps the alert under investigation.
+          a.status = status === 'OVERRIDDEN' ? 'INVESTIGATING' : 'RESOLVED';
+          a.updatedAt = now();
+          a.notes.push({ at: now(), by: u.id, text: `${status.replace('_', ' ').toLowerCase()} by ${u.name}${approvedAmount ? `, Rs. ${approvedAmount.toLocaleString()} to pay` : ''}. ${note}`.trim() });
+        });
+      engine.audit(d, u.id, `SUPPLIER_INVOICE_${status}`, `${si.invoiceNo} · Rs. ${approvedAmount || si.amount}`);
+      return out(si);
+    });
+  }
+
+  /* ------------------- 11: bank reconciliation ------------------- */
+  bankStatements(u: User) {
+    allow(u, 'admin', 'manager');
+    return out([...this.d.bankStatements].sort(byDateDesc('uploadedAt')));
+  }
+
+  importBankStatement(u: User, b: Body) {
+    allow(u, 'admin');
+    const lines = Array.isArray(b['lines']) ? b['lines'] : [];
+    if (!lines.length) throw new ApiError(400, 'The file has no transactions to import. Check the column choices.');
+    if (lines.some((l: any) => !/^\d{4}-\d{2}-\d{2}$/.test(l.date) || !(l.debit >= 0) || !(l.credit >= 0)))
+      throw new ApiError(400, 'Some lines have an invalid date or amount.');
+    const d = this.d;
+    const id = engine.nextId(d.bankStatements, 'BS-');
+    const result = reconcile(d, lines, id);
+    const dup = d.bankStatements.find((s: any) => s.account === (b['account'] || '') && s.periodFrom === result.periodFrom && s.periodTo === result.periodTo && s.lines.length === result.lines.length);
+    if (dup && !b['replace']) throw new ApiError(409, `This looks like ${dup.fileName}, uploaded ${dup.uploadedAt.slice(0, 10)}. Delete that one first to upload it again.`);
+    return this.commit(() => {
+      const st = { id, fileName: String(b['fileName'] || 'statement.csv'), account: String(b['account'] || '').trim(), uploadedBy: u.id, uploadedAt: now(), ...result };
+      d.bankStatements.push(st);
+      const alerts = engine.raiseAlerts(d, reconAlerts(d, st, u.id), now());
+      engine.audit(d, u.id, 'BANK_STATEMENT_UPLOADED', `${st.fileName} · ${st.lines.length} lines · ${st.totals.exceptions} exceptions`);
+      return out({ record: st, alerts });
+    });
+  }
+
+  deleteBankStatement(u: User, id: string) {
+    allow(u, 'admin');
+    const d = this.d;
+    const st = d.bankStatements.find((s: any) => s.id === id);
+    if (!st) throw new ApiError(404, 'Statement not found.');
+    return this.commit(() => {
+      d.bankStatements = d.bankStatements.filter((s: any) => s.id !== id);
+      d.alerts
+        .filter((a: any) => a.refType === 'bankStatement' && a.refId === id && ['OPEN', 'INVESTIGATING'].includes(a.status))
+        .forEach((a: any) => {
+          a.status = 'DISMISSED';
+          a.updatedAt = now();
+          a.notes.push({ at: now(), by: u.id, text: `Statement ${st.fileName} deleted by ${u.name}.` });
+        });
+      engine.audit(d, u.id, 'BANK_STATEMENT_DELETED', st.fileName);
+    });
+  }
+
+  sampleStatement(u: User) {
+    allow(u, 'admin', 'manager');
+    return sampleStatementCsv(this.d);
   }
 
   /* ------------------- 5 + 9: payments, bank changes ------------------- */
@@ -539,7 +652,8 @@ export class LocalApi {
         pendingApprovals:
           d.invoices.filter((i: any) => i.status === 'PENDING_APPROVAL').length +
           d.refunds.filter((r: any) => r.status === 'PENDING_APPROVAL').length +
-          d.payments.filter((p: any) => p.status === 'HELD').length,
+          d.payments.filter((p: any) => p.status === 'HELD').length +
+          d.supplierInvoices.filter((x: any) => ['PENDING_APPROVAL', 'BLOCKED'].includes(x.status)).length,
         recordsChecked: d.purchases.length + d.stockCounts.length + d.invoices.length + d.supplierInvoices.length + d.payments.length + d.cashUps.length + d.refunds.length,
       },
       areas,
@@ -567,6 +681,7 @@ export class LocalApi {
       for (const key of Object.keys(current[group])) {
         const v = s?.[group]?.[key];
         if (v === undefined) continue;
+        if (typeof current[group][key] === 'boolean') { next[group][key] = v === true || v === 'true'; continue; }
         const n = Number(v);
         if (!Number.isFinite(n) || n < 0) throw new ApiError(400, `${group}.${key} must be a positive number.`);
         next[group][key] = n;

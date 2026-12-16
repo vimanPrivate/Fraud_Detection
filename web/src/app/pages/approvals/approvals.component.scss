@@ -62,3 +62,9 @@ blockquote span { font-size: 12px; }
 .cmp { display: flex; gap: 8px; align-items: center; margin-top: 6px; flex-wrap: wrap; }
 .callout p { margin-top: 2px; }
 .rate .display-num { font-size: 34px; }
+
+.chip.reason { margin-left: 8px; vertical-align: 1px; }
+.match3 th { background: transparent; }
+.choice { display: grid; gap: 6px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.choice .btn { justify-self: start; }
+.choice small { font-size: 12px; }

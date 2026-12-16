@@ -99,7 +99,11 @@ export function addInvoice(data, input, at) {
   inv.evaluation = rules.evaluateInvoice(data, inv);
   inv.evaluation.lines = ext.evaluateMargins(data, inv, inv.evaluation.gross);
   inv.evaluation.belowMargin = inv.evaluation.lines.some((l) => l.below);
-  inv.status = inv.evaluation.needsApproval ? 'PENDING_APPROVAL' : 'COMPLETED';
+  // Held for a manager when the discount is over the limit, or when the admin has
+  // switched on "every sales invoice needs branch manager approval".
+  const allNeedApproval = !!data.settings.approvals?.allSalesInvoices;
+  inv.approvalReason = inv.evaluation.needsApproval ? 'DISCOUNT' : allNeedApproval ? 'POLICY' : null;
+  inv.status = inv.approvalReason ? 'PENDING_APPROVAL' : 'COMPLETED';
   inv.approval = null;
   data.invoices.push(inv);
   const alerts = raiseAlerts(data, [...rules.invoiceAlerts(data, inv), ...ext.marginAlerts(data, inv)], at);
@@ -136,7 +140,11 @@ export function addSupplierInvoice(data, input, at) {
   };
   inv.amount = inv.invoicedQty * inv.unitPrice;
   inv.evaluation = ext.evaluateSupplierInvoice(data, inv);
-  inv.status = inv.evaluation.risk === 'ok' ? 'MATCHED' : 'BLOCKED';
+  // A mismatch is always blocked. A clean match is paid straight away unless the
+  // admin has switched on "supplier invoices need branch manager approval".
+  inv.branchId = po?.branchId ?? null;
+  inv.status = inv.evaluation.risk !== 'ok' ? 'BLOCKED' : data.settings.approvals?.supplierInvoices ? 'PENDING_APPROVAL' : 'MATCHED';
+  inv.approval = null;
   data.supplierInvoices.push(inv);
   const alerts = raiseAlerts(data, ext.supplierInvoiceAlerts(data, inv), at);
   return { record: inv, alerts };

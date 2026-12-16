@@ -1,6 +1,6 @@
 # Sentinel: Financial Fraud Detection System
 
-Fraud detection for an automobile spare parts importer with several branches, warehouses, suppliers, sales staff and cashiers. Purchases, supplier invoices, payments, stock counts, sales, refunds and daily cash are checked against business rules as soon as they are entered. Anything that doesn't add up is flagged, or held until a manager approves it. All ten scenarios from the brief are implemented.
+Fraud detection for an automobile spare parts importer with several branches, warehouses, suppliers, sales staff and cashiers. Purchases, supplier invoices, payments, stock counts, sales, refunds, daily cash and the bank statement are checked against business rules as soon as they are entered. Anything that doesn't add up is flagged, or held until a manager approves it. All ten scenarios from the brief are implemented, plus bank reconciliation.
 
 - **Angular 19** (standalone components, signals, new control flow)
 - **No server.** All data is stored in the browser's **localStorage**
@@ -22,7 +22,8 @@ To publish it, run `npm run build` and copy `web/dist/web/browser` to any static
 | Username  | Password      | Role                       | Lands on         |
 |-----------|---------------|----------------------------|------------------|
 | `admin`   | `Admin@123`   | Finance controller (admin) | Overview         |
-| `manager` | `Manager@123` | Branch manager             | Overview         |
+| `manager` | `Manager@123` | Branch manager, Colombo    | Overview         |
+| `manager.kandy`, `manager.galle` | `Manager@123` | Branch managers, Kandy and Galle | Overview |
 | `buyer`   | `Buyer@123`   | Procurement officer        | Supplier pricing |
 | `buyer2`  | `Buyer@123`   | Procurement officer, Kandy (scenario 10) | Supplier pricing |
 | `store`   | `Store@123`   | Warehouse keeper           | Stock and returns |
@@ -49,10 +50,25 @@ The overview groups the ten scenarios into four areas: purchasing and payables, 
 | 9 | Supplier bank account changes | Supplier payments | A changed account puts that supplier's payments on hold. Release only after someone else verifies through contact details already on file (not the change request's email). | XYZ Auto Imports changed 1 Dec, Rs. 2,500,000 requested 2 Dec, held |
 | 10 | Employee–supplier collusion | Supplier concentration | Per buyer: share of orders to one supplier, price premium vs other suppliers, cheaper quotes passed over, self-approved orders, shared contact details. Exclusive distribution agreements lower the risk. | Dinesh sends 85% of orders to Supplier A |
 
+| 11 | Bank reconciliation | Bank reconciliation | Admin uploads the bank statement (CSV or Excel .xlsx). Credits are matched to cashiers' deposits, debits to supplier payments. Flags money out with no record, held or rejected payments that left the bank, suppliers paid twice, payments to an account that isn't the supplier's, and deposits recorded but missing from the bank. | The sample statement has five planted problems, including Rs. 185,000 paid to an individual and Kandy's 4 Dec deposit missing |
+
+### Approval options
+
+Under **Detection rules → Approvals** (admin), all off by default:
+
+- **Every sales invoice needs branch manager approval.** Off: only discounts above the limit are held.
+- **Supplier invoices need branch manager approval before payment.** Off: invoices that pass the three-way match are cleared straight away. Blocked invoices always wait for a manager, who can pay only the part received at the order price, override and pay in full (reason and confirmation required), or reject.
+- **Only the manager of the same branch can approve.** Administrators can always approve.
+
+### Uploading a bank statement
+
+Bank reconciliation → Upload statement. The file can be CSV (comma, semicolon or tab separated) or Excel .xlsx; old .xls files need saving as CSV or .xlsx first. The app finds the heading row and guesses the columns (date, description, reference, debit and credit or one signed amount, balance) and the date format; check them in the preview before importing. Use **Sample statement** to download a ready-made file to try.
+
 Every threshold can be changed on the **Detection rules** page (admin only). All sign-ins, entries, approvals and rule changes are written to an activity log.
 
 ## How data is stored
 
+- Data saved by an older version of the app is upgraded in place the first time the new version opens.
 - The whole database is one JSON document in `localStorage` under the key `sentinel.db.v1`, about 150 KB with the demo data (browsers allow about 5 MB per site). It is saved after every change.
 - The signed-in user is kept under `sentinel.session` for 8 hours.
 - Passwords are stored as salted SHA-256 hashes, not plain text.
@@ -73,6 +89,8 @@ web/src/app/
     local-api.ts      every operation: validation, role checks, independent-approval rules
     rules.ts          fraud rules for scenarios 1-3
     rules-ext.ts      fraud rules for scenarios 4-10
+    bank-file.ts      reads CSV and .xlsx statements; column detection, dates, amounts
+    bank-recon.ts     bank reconciliation rules (scenario 11) and the sample statement
     engine.ts         creates records and raises or refreshes alerts
     seed.ts           demo data from the brief
   core/

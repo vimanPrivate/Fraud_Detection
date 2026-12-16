@@ -5,7 +5,7 @@ import {
   LogOut, Sun, Moon, TriangleAlert, ShieldAlert, Check, X, Plus, Trash2, Search, ChevronRight, Info,
   CircleCheck, Lock, User, Eye, EyeOff, Clock, Users, Gauge, Menu, Ban,
   Banknote, FileCheck, Copy, Landmark, Handshake, Undo2, TrendingDown, Package, CircleX, CircleDashed, Phone, CircleMinus, Scale,
-  Download, Upload, RotateCcw, HardDrive,
+  Download, Upload, RotateCcw, HardDrive, FileSpreadsheet, Building, Link, Unlink, FileUp,
 } from 'lucide-angular';
 import { routes } from './app.routes';
 
@@ -33,7 +33,7 @@ export const appConfig: ApplicationConfig = {
         TriangleAlert, ShieldAlert, Check, X, Plus, Trash2, Search, ChevronRight, Info, CircleCheck, Lock,
         User, Eye, EyeOff, Clock, Users, Gauge, Menu, Ban,
         Banknote, FileCheck, Copy, Landmark, Handshake, Undo2, TrendingDown, Package, CircleX, CircleDashed, Phone, CircleMinus, Scale,
-        Download, Upload, RotateCcw, HardDrive,
+        Download, Upload, RotateCcw, HardDrive, FileSpreadsheet, Building, Link, Unlink, FileUp,
       })
     ),
   ],

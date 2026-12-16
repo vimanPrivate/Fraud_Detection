@@ -27,7 +27,8 @@ export class LoginComponent {
 
   demo = [
     { u: 'admin', p: 'Admin@123', who: 'Finance controller', sees: 'Everything, rule settings' },
-    { u: 'manager', p: 'Manager@123', who: 'Branch manager', sees: 'Approves held discounts' },
+    { u: 'manager', p: 'Manager@123', who: 'Branch manager', sees: 'Colombo approvals' },
+    { u: 'manager.galle', p: 'Manager@123', who: 'Galle branch manager', sees: 'Galle approvals' },
     { u: 'buyer', p: 'Buyer@123', who: 'Procurement officer', sees: 'Records purchases' },
     { u: 'store', p: 'Store@123', who: 'Warehouse keeper', sees: 'Records stock counts' },
     { u: 'accounts', p: 'Accounts@123', who: 'Accounts payable', sees: 'Supplier invoices, payments' },

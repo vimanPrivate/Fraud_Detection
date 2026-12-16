@@ -7,7 +7,8 @@
   </header>
 
   <div class="page-tabs" role="tablist">
-    <button role="tab" [class.on]="tab() === 'discounts'" (click)="tab.set('discounts')">Discounts @if (pending().length) {<em>{{ pending().length }}</em>}</button>
+    <button role="tab" [class.on]="tab() === 'discounts'" (click)="tab.set('discounts')">Sales invoices @if (pending().length) {<em>{{ pending().length }}</em>}</button>
+    <button role="tab" [class.on]="tab() === 'supplier'" (click)="tab.set('supplier')">Supplier invoices @if (waitingSupplier().length) {<em>{{ waitingSupplier().length }}</em>}</button>
     <button role="tab" [class.on]="tab() === 'refunds'" (click)="tab.set('refunds')">Refunds @if (pendingRefunds().length) {<em>{{ pendingRefunds().length }}</em>}</button>
     <button role="tab" [class.on]="tab() === 'payments'" (click)="tab.set('payments')">Supplier payments @if (heldPayments().length) {<em>{{ heldPayments().length }}</em>}</button>
   </div>
@@ -20,6 +21,7 @@
           <div class="t-head">
             <div>
               <span class="muted num">{{ inv.number }} · {{ inv.date | when }}</span>
+              <span class="chip reason" [class]="'chip reason ' + (inv.approvalReason === 'POLICY' ? 'accent' : 'medium')">{{ inv.approvalReason === 'POLICY' ? 'All invoices need approval' : 'Discount above limit' }}</span>
               <h2>{{ inv.customer }}</h2>
               <p class="ink-2">Raised by <b>{{ lk.userName(inv.salespersonId) }}</b> ({{ lk.user(inv.salespersonId)?.code }}), {{ lk.branchName(inv.branchId) }} branch</p>
             </div>
@@ -71,6 +73,8 @@
 
           @if (ownInvoice(inv)) {
             <p class="own"><lucide-icon name="ban" [size]="15" />You raised this invoice, so another manager must decide.</p>
+          } @else if (otherBranch(inv.branchId)) {
+            <p class="own"><lucide-icon name="building" [size]="15" />Only the {{ lk.branchName(inv.branchId) }} branch manager can approve this.</p>
           } @else {
             <label class="field">
               <span>Note</span>
@@ -115,6 +119,78 @@
       </div>
     </section>
   }
+  }
+
+  @if (tab() === 'supplier') {
+    <section class="queue">
+      @for (si of waitingSupplier(); track si.id) {
+        <article class="panel ticket">
+          <div class="t-main">
+            <div class="t-head">
+              <div>
+                <span class="muted num">{{ si.invoiceNo }} · {{ si.invoiceDate | when }} · {{ si.purchaseId }}</span>
+                <span class="chip reason" [class]="'chip reason ' + (si.status === 'BLOCKED' ? 'high' : 'accent')">{{ si.status === 'BLOCKED' ? 'Failed three-way match' : 'Needs approval before payment' }}</span>
+                <h2>{{ lk.supplierName(si.supplierId) }}</h2>
+                <p class="ink-2">{{ order(si.purchaseId) ? lk.partName(order(si.purchaseId)!.partId) : '' }}, entered by {{ lk.userName(si.enteredBy) }}@if (si.branchId) {, {{ lk.branchName(si.branchId) }} branch}</p>
+              </div>
+              <div class="rate">
+                <span class="display-num" [class]="'display-num ' + si.evaluation.risk">{{ si.amount | lkr }}</span>
+                <small>invoiced</small>
+              </div>
+            </div>
+            <table class="data items match3">
+              <thead><tr><th></th><th class="r">Ordered</th><th class="r">Received</th><th class="r">Invoiced</th></tr></thead>
+              <tbody>
+                <tr><td>Quantity</td><td class="r">{{ si.evaluation.orderedQty }}</td><td class="r">{{ si.evaluation.receivedQty }}</td><td class="r"><b [class.high]="si.evaluation.excessQty > 0">{{ si.invoicedQty }}</b></td></tr>
+                <tr><td>Unit price</td><td class="r">{{ si.evaluation.poPrice | lkr }}</td><td class="r muted">n/a</td><td class="r"><b [class.high]="!si.evaluation.checks.priceMatches">{{ si.unitPrice | lkr }}</b></td></tr>
+              </tbody>
+            </table>
+            @if (si.status === 'BLOCKED') {
+              <div class="callout bad"><lucide-icon name="triangle-alert" [size]="18" /><div>
+                @if (si.evaluation.excessQty > 0) { <p>{{ si.evaluation.excessQty }} units are billed but were not received (or were already billed).</p> }
+                @if (!si.evaluation.checks.priceMatches) { <p>The price is {{ si.evaluation.priceVariancePct }}% above the purchase order.</p> }
+                <p>Paying in full would overpay <b>{{ si.evaluation.overpayment | lkr }}</b>.</p>
+              </div></div>
+            } @else {
+              <div class="callout"><lucide-icon name="circle-check" [size]="18" /><div>Order, goods received and invoice agree. Approval is required by company policy.</div></div>
+            }
+          </div>
+          <div class="t-side">
+            <h3>Decision</h3>
+            @if (si.enteredBy === auth.user()?.id) {
+              <p class="own"><lucide-icon name="ban" [size]="15" />You entered this invoice, so another manager must decide.</p>
+            } @else if (otherBranch(si.branchId)) {
+              <p class="own"><lucide-icon name="building" [size]="15" />Only the {{ lk.branchName(si.branchId!) }} branch manager can approve this.</p>
+            } @else {
+              <label class="field"><span>Note</span><textarea class="input" rows="2" [(ngModel)]="notes[si.id]" [name]="'n' + si.id" placeholder="Required when rejecting or paying in full"></textarea></label>
+              @if (errors()[si.id]) { <p class="form-error">{{ errors()[si.id] }}</p> }
+              @if (si.status === 'PENDING_APPROVAL') {
+                <div class="actions">
+                  <button class="btn danger" (click)="decideSupplier(si, 'REJECTED')" [disabled]="busy() === si.id"><lucide-icon name="x" [size]="16" />Reject</button>
+                  <button class="btn ok" (click)="decideSupplier(si, 'APPROVED')" [disabled]="busy() === si.id"><lucide-icon name="check" [size]="16" />Approve for payment</button>
+                </div>
+              } @else {
+                <div class="choice">
+                  <button class="btn ok" (click)="decideSupplier(si, 'PARTIAL')" [disabled]="busy() === si.id || !partialAmount(si)">
+                    <lucide-icon name="check" [size]="16" />Pay received part only: {{ partialAmount(si) | lkr }}
+                  </button>
+                  <small class="muted">The quantity actually received, at the purchase-order price. Recommended.</small>
+                </div>
+                <div class="choice">
+                  <label class="confirm"><input type="checkbox" [(ngModel)]="confirms[si.id]" [name]="'c' + si.id" /> I accept paying {{ si.evaluation.overpayment | lkr }} more than was received or ordered</label>
+                  <button class="btn" (click)="decideSupplier(si, 'OVERRIDE')" [disabled]="busy() === si.id"><lucide-icon name="triangle-alert" [size]="16" />Override: pay in full</button>
+                </div>
+                <div class="actions">
+                  <button class="btn danger" (click)="decideSupplier(si, 'REJECTED')" [disabled]="busy() === si.id"><lucide-icon name="x" [size]="16" />Reject invoice</button>
+                </div>
+              }
+            }
+          </div>
+        </article>
+      } @empty {
+        <div class="panel empty"><lucide-icon name="shield-check" [size]="28" /><p>No supplier invoices waiting.@if (!rulesApprovals().supplierInvoices) { Matched invoices are cleared automatically; switch on approval under Detection rules.}</p></div>
+      }
+    </section>
   }
 
   @if (tab() === 'refunds') {

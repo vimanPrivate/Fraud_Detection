@@ -6,11 +6,17 @@
 import * as engine from './engine';
 import { collusionAlerts } from './rules-ext';
 
+/** Kandy and Galle branch managers (added in schema 2; also used by the migration). */
+export const BRANCH_MANAGERS = [
+  { id: 'U014', username: 'manager.kandy', name: 'Sanjeewa Wickramasinghe', role: 'manager', title: 'Branch Manager, Kandy', branchId: 'B02' },
+  { id: 'U015', username: 'manager.galle', name: 'Nirosha Abeysekara', role: 'manager', title: 'Branch Manager, Galle', branchId: 'B03' },
+];
+
 /** Builds the demo database. Passwords are left as plain text in `passwordPlain`
  *  and hashed by the store before anything is saved. */
 export function buildSeed() {
 const data = {
-  meta: { company: 'Lanka Auto Spares (Pvt) Ltd', currency: 'LKR', seededAt: new Date().toISOString() },
+  meta: { company: 'Lanka Auto Spares (Pvt) Ltd', currency: 'LKR', seededAt: new Date().toISOString(), schema: 2 },
   settings: {
     procurement: { warnVariancePct: 10, highVariancePct: 25, zScoreLimit: 3, repeatSupplierCount: 2 },
     inventory: { tolerancePct: 2, highVariancePct: 10 },
@@ -21,10 +27,12 @@ const data = {
     refunds: { maxRefundRatePct: 5, peerOutlierRatio: 3 },
     margin: { Engine: 15, Brakes: 12, Electrical: 12, 'Fuel system': 12, Suspension: 12, Cooling: 12, Transmission: 12, default: 12 },
     collusion: { concentrationPct: 70, minOrders: 8, premiumPct: 2 },
+    approvals: { allSalesInvoices: false, supplierInvoices: false, sameBranchOnly: false },
+    bank: { dateWindowDays: 3, amountToleranceLkr: 0, bankChargeMaxLkr: 5000 },
   },
   users: [
     { id: 'U001', username: 'admin', name: 'Dilani Fernando', role: 'admin', title: 'Finance Controller', branchId: 'B01' },
-    { id: 'U002', username: 'manager', name: 'Ruwan Jayasinghe', role: 'manager', title: 'Branch Manager', branchId: 'B01' },
+    { id: 'U002', username: 'manager', name: 'Ruwan Jayasinghe', role: 'manager', title: 'Branch Manager, Colombo', branchId: 'B01' },
     { id: 'U003', username: 'buyer', name: 'Chamara Silva', role: 'procurement', title: 'Procurement Officer', branchId: 'B01' },
     { id: 'U004', username: 'store', name: 'Sunil Bandara', role: 'storekeeper', title: 'Warehouse Keeper', branchId: 'B01' },
     { id: 'U005', username: 'sales.a', name: 'Nimal Perera', code: 'Employee A', role: 'sales', title: 'Sales Representative', branchId: 'B01' },
@@ -36,6 +44,7 @@ const data = {
     { id: 'U011', username: 'cash.kandy', name: 'Ruwini Senanayake', role: 'cashier', title: 'Cashier', branchId: 'B02' },
     { id: 'U012', username: 'cash.galle', name: 'Asanka Dias', role: 'cashier', title: 'Cashier', branchId: 'B03' },
     { id: 'U013', username: 'accounts', name: 'Malini Rajapaksha', role: 'accounts', title: 'Accounts Payable Officer', branchId: 'B01' },
+    ...BRANCH_MANAGERS.map((u) => ({ ...u })),
   ],
   branches: [
     { id: 'B01', name: 'Colombo' },
@@ -74,6 +83,7 @@ const data = {
   quotations: [],
   stockCounts: [],
   stockReturns: [],
+  bankStatements: [],
   invoices: [],
   refunds: [],
   cashUps: [],
@@ -83,7 +93,7 @@ const data = {
 
 data.users.forEach((u) => {
   const pw =
-    { admin: 'Admin@123', manager: 'Manager@123', buyer: 'Buyer@123', buyer2: 'Buyer@123', store: 'Store@123', accounts: 'Accounts@123' }[u.username] ||
+    { admin: 'Admin@123', manager: 'Manager@123', 'manager.kandy': 'Manager@123', 'manager.galle': 'Manager@123', buyer: 'Buyer@123', buyer2: 'Buyer@123', store: 'Store@123', accounts: 'Accounts@123' }[u.username] ||
     (u.role === 'cashier' ? 'Cash@123' : 'Sales@123');
   u.passwordPlain = pw;
 });

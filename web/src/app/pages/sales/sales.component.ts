@@ -76,8 +76,10 @@ export class SalesComponent {
     const discount = Number(this.discount()) || 0;
     const rate = gross ? (discount / gross) * 100 : 0;
     const r = this.rules();
-    const needsApproval = rate > r.approvalLimitPct;
-    const risk: Risk = rate > r.highDiscountPct ? 'high' : needsApproval ? 'medium' : 'ok';
+    const discountHold = rate > r.approvalLimitPct;
+    const policyHold = !!this.lk.settings()!.approvals?.allSalesInvoices;
+    const needsApproval = discountHold || policyHold;
+    const risk: Risk = rate > r.highDiscountPct ? 'high' : discountHold ? 'medium' : 'ok';
     // Margin check (scenario 8): each line after its share of the discount, against the category minimum.
     const share = gross ? (gross - discount) / gross : 1;
     const mins = this.lk.settings()!.margin;
@@ -91,7 +93,7 @@ export class SalesComponent {
         return { name: part.name, profit: Math.round(profit), margin: Math.round(margin * 10) / 10, min: mins[part.category] ?? mins['default'] };
       })
       .filter((x) => x.margin < x.min);
-    return { gross, discount, net: gross - discount, rate: Math.round(rate * 10) / 10, needsApproval, risk, limitAmount: (gross * r.approvalLimitPct) / 100, lowLines };
+    return { gross, discount, net: gross - discount, rate: Math.round(rate * 10) / 10, needsApproval, discountHold, policyHold, risk, limitAmount: (gross * r.approvalLimitPct) / 100, lowLines };
   });
 
   maxRate = computed(() => Math.max(40, ...this.employees().map((e) => e.maxRate)));
@@ -129,7 +131,7 @@ export class SalesComponent {
     if (!this.form.customer.trim()) return this.formError.set('Enter the customer name.');
     if (items.some((i) => !i.partId || !(i.qty > 0) || !(i.unitPrice > 0))) return this.formError.set('Each line needs a part, a quantity and a price.');
     if (p.discount < 0 || p.discount > p.gross) return this.formError.set('Discount must be between zero and the invoice value.');
-    if (p.needsApproval && !this.form.discountReason.trim()) return this.formError.set('Give a reason for a discount above the limit. The approving manager will see it.');
+    if (p.discountHold && !this.form.discountReason.trim()) return this.formError.set('Give a reason for a discount above the limit. The approving manager will see it.');
     if (!this.isSales && !this.form.salespersonId) return this.formError.set('Choose the salesperson.');
     if (this.form.exceptionType && !this.form.exceptionRef.trim()) return this.formError.set('Enter the approval reference for the clearance sale or promotion.');
 
@@ -140,7 +142,9 @@ export class SalesComponent {
       next: ({ record }) => {
         this.saving.set(false);
         this.showForm.set(false);
-        if (record.status === 'PENDING_APPROVAL')
+        if (record.status === 'PENDING_APPROVAL' && record.approvalReason === 'POLICY')
+          this.toast.show('info', `${record.number} sent for approval`, 'Every sales invoice needs branch manager approval before it is completed.', 7000);
+        else if (record.status === 'PENDING_APPROVAL')
           this.toast.show('medium', `${record.number} held for approval`, `${record.evaluation.discountRate}% is above the ${this.rules().approvalLimitPct}% limit. A manager must approve it before it can be completed.`, 7000);
         else if (record.evaluation.belowMargin && !record.priceException)
           this.toast.show('medium', `${record.number} completed, margin flagged`, 'One or more lines are below the minimum margin. The finance team has been alerted.', 7000);

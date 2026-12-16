@@ -60,6 +60,8 @@ const STATUS: Record<string, { cls: string; text: string; icon: string }> = {
   HELD: { cls: 'medium', text: 'On hold', icon: 'lock' },
   RELEASED: { cls: 'accent', text: 'Released by manager', icon: 'shield-check' },
   VERIFIED: { cls: 'ok', text: 'Verified', icon: 'shield-check' },
+  PARTIALLY_APPROVED: { cls: 'accent', text: 'Received part approved', icon: 'shield-check' },
+  OVERRIDDEN: { cls: 'high', text: 'Paid despite mismatch', icon: 'triangle-alert' },
   UNVERIFIED: { cls: 'high', text: 'Not verified', icon: 'triangle-alert' },
 };
 

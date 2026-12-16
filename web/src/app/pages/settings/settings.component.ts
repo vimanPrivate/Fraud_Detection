@@ -9,7 +9,7 @@ import { errorMessage } from '../../data/api-error';
 import { AuditEntry, Settings } from '../../core/models';
 import { UI } from '../../shared/ui';
 
-interface RuleField { group: keyof Settings; key: string; label: string; hint: string; unit: string; }
+interface RuleField { group: keyof Settings; key: string; label: string; hint: string; unit: string; toggle?: boolean; }
 
 @Component({
   selector: 'app-settings',
@@ -28,6 +28,15 @@ export class SettingsComponent {
   audit = signal<AuditEntry[]>([]);
   saving = signal(false);
   canEdit = this.auth.hasRole('admin');
+
+  approvalFields: RuleField[] = [
+    { group: 'approvals', key: 'allSalesInvoices', toggle: true, unit: '', label: 'Every sales invoice needs branch manager approval',
+      hint: 'Off: only invoices with a discount above the limit are held. On: every invoice waits for a manager before it is completed.' },
+    { group: 'approvals', key: 'supplierInvoices', toggle: true, unit: '', label: 'Supplier invoices need branch manager approval before payment',
+      hint: 'Off: invoices that pass the three-way match are cleared for payment straight away. Blocked invoices always wait for a manager.' },
+    { group: 'approvals', key: 'sameBranchOnly', toggle: true, unit: '', label: 'Only the manager of the same branch can approve',
+      hint: 'Off: any manager can approve. On: a Kandy invoice needs the Kandy branch manager. Administrators can always approve.' },
+  ];
 
   sections: { title: string; text: string; icon: string; fields: RuleField[] }[] = [
     {
@@ -93,6 +102,15 @@ export class SettingsComponent {
       title: 'Minimum margin by category', icon: 'trending-down',
       text: 'Lines below these margins raise an alert unless they are an approved exception.',
       fields: [],
+    },
+    {
+      title: 'Bank reconciliation', icon: 'file-spreadsheet',
+      text: 'Matching statement lines to deposits and payments.',
+      fields: [
+        { group: 'bank', key: 'dateWindowDays', label: 'Match within', hint: 'Days between the record and the bank date', unit: 'days' },
+        { group: 'bank', key: 'amountToleranceLkr', label: 'Amount tolerance', hint: 'Difference still treated as a match', unit: 'Rs.' },
+        { group: 'bank', key: 'bankChargeMaxLkr', label: 'Treat fees up to', hint: 'As bank charges, not unrecorded payments', unit: 'Rs.' },
+      ],
     },
     {
       title: 'Supplier collusion', icon: 'handshake',
@@ -168,10 +186,10 @@ export class SettingsComponent {
   }
 
   value(f: RuleField) {
-    return (this.s()![f.group] as Record<string, number>)[f.key];
+    return (this.s()![f.group] as unknown as Record<string, number | boolean>)[f.key];
   }
-  set(f: RuleField, v: number) {
-    (this.s()![f.group] as Record<string, number>)[f.key] = Number(v);
+  set(f: RuleField, v: number | boolean) {
+    (this.s()![f.group] as unknown as Record<string, number | boolean>)[f.key] = f.toggle ? !!v : Number(v);
   }
 
   save() {

@@ -12,6 +12,26 @@
   </header>
 
   @if (s()) {
+    <section class="panel">
+      <div class="panel-head">
+        <div class="sec-head">
+          <lucide-icon name="building" [size]="18" />
+          <div><h2>Approvals</h2><p>Who must approve invoices before they are completed or paid. All off by default.</p></div>
+        </div>
+      </div>
+      <div class="panel-body toggles">
+        @for (f of approvalFields; track f.key) {
+          <label class="toggle-row">
+            <div><b>{{ f.label }}</b><small>{{ f.hint }}</small></div>
+            <span class="switch">
+              <input type="checkbox" role="switch" [name]="f.key" [ngModel]="value(f)" (ngModelChange)="set(f, $event)" [disabled]="!canEdit" />
+              <i></i>
+            </span>
+          </label>
+        }
+      </div>
+    </section>
+
     <section class="grid-3">
       @for (sec of sections; track sec.title) {
         <div class="panel">

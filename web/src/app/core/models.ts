@@ -2,7 +2,7 @@ export type Role = 'admin' | 'manager' | 'procurement' | 'storekeeper' | 'sales'
 export type Risk = 'ok' | 'low' | 'medium' | 'high';
 export type Scenario =
   | 'PROCUREMENT' | 'THREE_WAY' | 'DUPLICATE_PAYMENT' | 'BANK_CHANGE' | 'COLLUSION'
-  | 'INVENTORY' | 'DISCOUNT' | 'REFUND' | 'MARGIN' | 'CASH';
+  | 'INVENTORY' | 'DISCOUNT' | 'REFUND' | 'MARGIN' | 'CASH' | 'BANK_RECON';
 export type Area = 'PURCHASING' | 'INVENTORY' | 'SALES' | 'CASH';
 export type AlertStatus = 'OPEN' | 'INVESTIGATING' | 'RESOLVED' | 'DISMISSED';
 export type InvoiceStatus = 'COMPLETED' | 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED';
@@ -45,6 +45,8 @@ export interface Settings {
   refunds: { maxRefundRatePct: number; peerOutlierRatio: number };
   margin: Record<string, number>;
   collusion: { concentrationPct: number; minOrders: number; premiumPct: number };
+  approvals: { allSalesInvoices: boolean; supplierInvoices: boolean; sameBranchOnly: boolean };
+  bank: { dateWindowDays: number; amountToleranceLkr: number; bankChargeMaxLkr: number };
 }
 
 export interface Lookups {
@@ -86,6 +88,8 @@ export interface Invoice {
   approval: { by: string; at: string; decision: string; note: string } | null;
   evaluation: InvoiceEvaluation; createdAt: string;
   priceException?: { type: 'CLEARANCE' | 'PROMOTION'; reference: string } | null;
+  /** Why it was held: discount over the limit, or the "every invoice needs approval" setting. */
+  approvalReason?: 'DISCOUNT' | 'POLICY' | null;
 }
 
 /* ---------- Scenario 4 ---------- */
@@ -97,7 +101,9 @@ export interface ThreeWayEvaluation {
 }
 export interface SupplierInvoice {
   id: string; supplierId: string; invoiceNo: string; invoiceDate: string; purchaseId: string; invoicedQty: number;
-  unitPrice: number; amount: number; enteredBy: string; status: 'MATCHED' | 'BLOCKED' | 'REJECTED';
+  unitPrice: number; amount: number; enteredBy: string; branchId?: string | null;
+  status: 'MATCHED' | 'PENDING_APPROVAL' | 'APPROVED' | 'BLOCKED' | 'PARTIALLY_APPROVED' | 'OVERRIDDEN' | 'REJECTED';
+  approval?: { by: string; at: string; decision: string; note: string; approvedAmount: number } | null;
   evaluation: ThreeWayEvaluation; createdAt: string;
 }
 export interface OrderStatus extends Purchase { receivedQty: number; invoicedQty: number; invoices: string[]; blocked: boolean; }
@@ -153,6 +159,19 @@ export interface CollusionRow {
   conflict: boolean; exclusiveSharePct: number; explained: boolean; indicators: string[]; risk: Risk;
 }
 
+/* ---------- Scenario 11: bank reconciliation ---------- */
+export type BankLineStatus = 'MATCHED' | 'BANK_CHARGE' | 'UNRECORDED_DEBIT' | 'HELD_PAID' | 'PAID_TWICE' | 'WRONG_ACCOUNT' | 'UNRECORDED_CREDIT';
+export interface BankLine {
+  id: string; row: number; date: string; description: string; reference: string; debit: number; credit: number;
+  balance: number | null; status: BankLineStatus; match: { type: 'cashUp' | 'payment'; id: string } | null; note: string;
+}
+export interface MissingRecord { type: 'cashUp' | 'payment'; id: string; date: string; amount: number; label: string; }
+export interface BankStatement {
+  id: string; fileName: string; account: string; uploadedBy: string; uploadedAt: string;
+  periodFrom: string; periodTo: string; lines: BankLine[]; missingDeposits: MissingRecord[]; missingPayments: MissingRecord[];
+  totals: { credits: number; debits: number; matched: number; exceptions: number };
+}
+
 export interface FraudAlert {
   id: string; scenario: Scenario; severity: Exclude<Risk, 'ok'>; title: string; detail: string;
   refType: string; refId: string; amountAtRisk: number; subjectUserId?: string; key: string;
@@ -196,18 +215,19 @@ export const SCENARIO_LABEL: Record<Scenario, string> = {
   MARGIN: 'Below-cost sales',
   BANK_CHANGE: 'Bank account changes',
   COLLUSION: 'Supplier collusion',
+  BANK_RECON: 'Bank reconciliation',
 };
 
 /** Scenario number in the brief, shown next to labels. */
 export const SCENARIO_NO: Record<Scenario, number> = {
   PROCUREMENT: 1, INVENTORY: 2, DISCOUNT: 3, THREE_WAY: 4, DUPLICATE_PAYMENT: 5,
-  CASH: 6, REFUND: 7, MARGIN: 8, BANK_CHANGE: 9, COLLUSION: 10,
+  CASH: 6, REFUND: 7, MARGIN: 8, BANK_CHANGE: 9, COLLUSION: 10, BANK_RECON: 11,
 };
 
 export const SCENARIO_PATH: Record<Scenario, string> = {
   PROCUREMENT: '/procurement', THREE_WAY: '/three-way-match', DUPLICATE_PAYMENT: '/supplier-payments',
   BANK_CHANGE: '/supplier-payments', COLLUSION: '/supplier-concentration', INVENTORY: '/inventory',
-  DISCOUNT: '/sales', REFUND: '/refunds', MARGIN: '/margins', CASH: '/cash',
+  DISCOUNT: '/sales', REFUND: '/refunds', MARGIN: '/margins', CASH: '/cash', BANK_RECON: '/bank-reconciliation',
 };
 
 export const AREAS: { key: Area; label: string; icon: string; text: string; scenarios: Scenario[] }[] = [
@@ -215,7 +235,7 @@ export const AREAS: { key: Area; label: string; icon: string; text: string; scen
     scenarios: ['PROCUREMENT', 'THREE_WAY', 'DUPLICATE_PAYMENT', 'BANK_CHANGE', 'COLLUSION'] },
   { key: 'INVENTORY', label: 'Inventory', icon: 'warehouse', text: 'Stock on the shelf against the records', scenarios: ['INVENTORY'] },
   { key: 'SALES', label: 'Sales and refunds', icon: 'receipt', text: 'Discounts, margins and money given back', scenarios: ['DISCOUNT', 'MARGIN', 'REFUND'] },
-  { key: 'CASH', label: 'Cash', icon: 'banknote', text: 'Daily cash against recorded sales', scenarios: ['CASH'] },
+  { key: 'CASH', label: 'Cash and bank', icon: 'banknote', text: 'Daily cash, and the bank statement against the books', scenarios: ['CASH', 'BANK_RECON'] },
 ];
 
 export function areaOf(s: Scenario): Area {

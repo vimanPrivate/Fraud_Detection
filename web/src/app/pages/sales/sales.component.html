@@ -5,6 +5,7 @@
       <p>
         Discounts up to {{ rules().approvalLimitPct }}% go through. Above that, the invoice is held and cannot be completed
         until a manager other than the salesperson approves it.
+        @if (lk.settings()?.approvals?.allSalesInvoices) { Every invoice currently needs branch manager approval. }
       </p>
     </div>
     <div class="tools">
@@ -205,7 +206,10 @@
                   <span class="muted">Customer pays {{ p.net | lkr }}. Limit without approval: {{ p.limitAmount | lkr }}.</span>
                 </div>
               </div>
-              @if (p.needsApproval) {
+              @if (p.policyHold && !p.discountHold) {
+                <div class="full callout"><lucide-icon name="building" [size]="18" /><div>Every sales invoice needs branch manager approval. This one will wait for a manager before it is completed.</div></div>
+              }
+              @if (p.discountHold) {
                 <div class="full hold">
                   <lucide-icon name="lock" [size]="18" />
                   <div>
