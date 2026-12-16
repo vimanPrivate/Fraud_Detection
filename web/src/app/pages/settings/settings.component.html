@@ -63,13 +63,13 @@
         <lucide-icon name="hard-drive" [size]="18" />
         <div>
           <h2>Data in this browser</h2>
-          <p>Everything is saved in this browser's local storage on this computer. Other browsers and computers have their own separate copy.</p>
+          <p>Everything is saved in this browser's IndexedDB database on this computer. Other browsers and computers have their own separate copy.</p>
         </div>
       </div>
     </div>
     <div class="panel-body data-body">
       <dl class="usage">
-        <div><dt>Storage used</dt><dd class="num">{{ ((storage()?.bytes ?? 0) / 1024) | number: '1.0-0' }} KB <span class="muted">of about 5,000 KB</span></dd></div>
+        <div><dt>Storage used</dt><dd class="num">{{ ((storage()?.bytes ?? 0) / 1024) | number: '1.0-0' }} KB @if (quotaMb()) {<span class="muted">of {{ quotaMb() | number }} MB this browser allows</span>}</dd></div>
         <div><dt>Demo data created</dt><dd>{{ storage()?.seededAt | when: true }}</dd></div>
       </dl>
       @if (canEdit) {

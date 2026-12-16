@@ -1,8 +1,9 @@
-import { Component, inject } from '@angular/core';
+import { Component, effect, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { LucideAngularModule } from 'lucide-angular';
 import { ToastService } from './core/toast.service';
 import { ThemeService } from './core/theme.service';
+import { LocalStore } from './data/local-store';
 
 @Component({
   selector: 'app-root',
@@ -43,4 +44,16 @@ import { ThemeService } from './core/theme.service';
 export class AppComponent {
   toast = inject(ToastService);
   theme = inject(ThemeService); // applies saved theme on startup
+  private store = inject(LocalStore);
+
+  constructor() {
+    // A background save to IndexedDB failed: tell the user.
+    effect(() => {
+      const msg = this.store.saveError();
+      if (msg) {
+        this.toast.show('high', 'Not saved', msg, 15000);
+        this.store.saveError.set(null);
+      }
+    });
+  }
 }

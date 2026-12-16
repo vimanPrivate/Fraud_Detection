@@ -41,22 +41,22 @@ const VERIFY_METHODS = ['Phone call to the registered number', 'Visit to the reg
 /**
  * The application's back end, running in the browser. Every method mirrors one
  * of the former REST routes: same validation, role checks and independence rules.
- * Writes go through `commit`, which saves to localStorage.
+ * Writes go through `commit`, which saves to IndexedDB.
  */
 @Injectable({ providedIn: 'root' })
 export class LocalApi {
   private store = inject(LocalStore);
   private get d() { return this.store.db(); }
 
-  /** Run a change and save it. If the change throws partway or saving fails,
-   *  drop the in-memory copy so it is reloaded from storage on the next call. */
+  /** Run a change and save it. If the change throws partway, undo it. */
   private commit<T>(fn: () => T): T {
+    this.store.checkpoint();
     try {
       const result = fn();
       this.store.save();
       return result;
     } catch (err) {
-      this.store.discard();
+      this.store.rollback();
       throw err;
     }
   }

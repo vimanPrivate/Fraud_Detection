@@ -1,9 +1,21 @@
-import { Injectable, NgZone, inject } from '@angular/core';
+import { Injectable, NgZone, inject, signal } from '@angular/core';
 import { BRANCH_MANAGERS, buildSeed } from './seed';
 import { ApiError } from './api-error';
 
-/** The whole database is one JSON document in localStorage under this key. */
-export const DB_KEY = 'sentinel.db.v1';
+/**
+ * IndexedDB layout: database "sentinel", one object store "kv" with two records:
+ *   "db"      - the whole application database (one object)
+ *   "session" - who is signed in
+ *   "prefs"   - display preferences (theme)
+ */
+const IDB_NAME = 'sentinel';
+const IDB_VERSION = 1;
+const STORE = 'kv';
+/** Where the previous version kept the data in localStorage; moved to IndexedDB on first load. */
+export const LEGACY_DB_KEY = 'sentinel.db.v1';
+const LEGACY_SESSION_KEY = 'sentinel.session';
+const LEGACY_THEME_KEY = 'ffds.theme';
+
 const COLLECTIONS = [
   'users', 'branches', 'warehouses', 'suppliers', 'parts', 'purchases', 'receipts', 'supplierInvoices', 'payments',
   'quotations', 'stockCounts', 'stockReturns', 'invoices', 'refunds', 'cashUps', 'alerts', 'auditLog', 'bankStatements',
@@ -12,64 +24,125 @@ const SCHEMA = 3;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Db = any;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type StoredSession = { userId: string; user: any; expiresAt: number };
 
 /**
- * Browser database. Loads from localStorage once, keeps the object in memory,
- * and writes it back after every change. Another tab's changes are picked up
- * through the `storage` event.
+ * Browser database backed by IndexedDB.
+ *
+ * IndexedDB is asynchronous, so the data is loaded once at start-up (`init`,
+ * run by an app initializer before the first screen), kept in memory, and
+ * written back in the background after every change. Writes are queued so they
+ * land in order. Other tabs are told about changes over a BroadcastChannel and
+ * reload from IndexedDB.
  */
 @Injectable({ providedIn: 'root' })
 export class LocalStore {
   private state: Db | null = null;
+  private checkpointState: Db | null = null;
+  private idb: IDBDatabase | null = null;
+  private writes: Promise<void> = Promise.resolve();
+  private channel: BroadcastChannel | null = null;
   private zone = inject(NgZone);
-  /** Incremented whenever another tab changes the data. */
-  version = 0;
 
-  constructor() {
-    if (typeof window !== 'undefined') {
-      window.addEventListener('storage', (e) => {
-        if (e.key === DB_KEY) this.zone.run(() => { this.state = null; this.version++; });
-      });
+  /** Session loaded at start-up, for AuthService. */
+  session: StoredSession | null = null;
+  /** Display preferences loaded at start-up, for ThemeService. */
+  prefs: { theme?: 'dark' | 'light' } = {};
+  /** Set when a background save fails; the app shows it to the user. */
+  readonly saveError = signal<string | null>(null);
+  /** Incremented whenever another tab changes the data. */
+  readonly version = signal(0);
+  /** Problem that stops the app from using storage at all. */
+  startupError: string | null = null;
+
+  /** Opens IndexedDB and loads the data. Moves data over from localStorage the first time. */
+  async init(): Promise<void> {
+    try {
+      this.idb = await openIdb();
+    } catch {
+      this.startupError = 'This browser does not allow the app to store data (private mode, or storage blocked in site settings). Allow storage for this site and reload.';
+      return;
+    }
+    let data: Db = await this.get('db');
+    let session: StoredSession | null = await this.get('session');
+    this.prefs = (await this.get('prefs')) ?? {};
+    if (!this.prefs.theme) {
+      const t = legacyTheme();
+      if (t) { this.prefs = { ...this.prefs, theme: t }; await this.put('prefs', this.prefs); }
+    }
+
+    if (!isValid(data)) {
+      data = null;
+      const legacy = readLegacy();
+      if (legacy.db) {
+        data = legacy.db;
+        session ??= legacy.session;
+      }
+    }
+    if (data) {
+      for (const k of COLLECTIONS) data[k] ??= [];
+      this.state = data;
+      migrate(data);
+    } else {
+      this.state = this.fresh();
+    }
+    await this.put('db', this.state);
+    this.session = session && session.expiresAt > Date.now() ? session : null;
+    if (session && !this.session) await this.del('session');
+    if (legacyPresent()) clearLegacy(); // only after the data is safely in IndexedDB
+
+    // Ask the browser not to evict the data under storage pressure.
+    navigator.storage?.persist?.().catch(() => {});
+
+    if (typeof BroadcastChannel !== 'undefined') {
+      this.channel = new BroadcastChannel('sentinel');
+      this.channel.onmessage = (e) => {
+        if (e.data === 'db-changed') this.reloadFromIdb();
+      };
     }
   }
 
   db(): Db {
-    if (this.state) return this.state;
-    let raw: string | null = null;
-    try { raw = localStorage.getItem(DB_KEY); } catch {
-      throw new ApiError(500, 'This browser blocks local storage (private mode or site settings). Allow storage for this site and reload.');
-    }
-    if (raw) {
-      try {
-        const parsed = JSON.parse(raw);
-        if (!Array.isArray(parsed.users) || !parsed.settings) throw new Error('missing users or settings');
-        for (const k of COLLECTIONS) parsed[k] ??= [];
-        this.state = parsed;
-        if (migrate(parsed)) this.save();
-        return this.state;
-      } catch (err) {
-        console.warn('Stored data could not be read, recreating demo data.', err);
-      }
-    }
-    this.state = this.fresh();
-    this.save();
+    if (this.startupError) throw new ApiError(500, this.startupError);
+    if (!this.state) throw new ApiError(500, 'The data is still loading. Try again in a moment.');
     return this.state;
   }
 
+  /** Writes the current data to IndexedDB in the background. */
   save() {
-    try {
-      localStorage.setItem(DB_KEY, JSON.stringify(this.state));
-    } catch (err) {
-      const full = err instanceof DOMException && (err.name === 'QuotaExceededError' || err.code === 22);
-      throw new ApiError(507, full
-        ? 'Browser storage is full. Export a backup from Detection rules, then reset the demo data.'
-        : 'The browser refused to save the data.');
-    }
+    const snapshot = this.state;
+    this.queue(async () => {
+      await this.put('db', snapshot);
+      this.channel?.postMessage('db-changed');
+    });
   }
 
-  /** Forget the in-memory copy; the next read loads from localStorage. */
-  discard() {
-    this.state = null;
+  /** Remember the data before a change, so a change that fails halfway can be undone. */
+  checkpoint() {
+    this.checkpointState = structuredClone(this.state);
+  }
+
+  /** Undo to the last checkpoint. */
+  rollback() {
+    if (this.checkpointState) this.state = this.checkpointState;
+    this.checkpointState = null;
+  }
+
+  /** Resolves when every queued write has finished. */
+  flush(): Promise<void> {
+    return this.writes;
+  }
+
+  savePrefs(prefs: { theme?: 'dark' | 'light' }) {
+    this.prefs = { ...this.prefs, ...prefs };
+    const snapshot = this.prefs;
+    this.queue(() => this.put('prefs', snapshot));
+  }
+
+  saveSession(session: StoredSession | null) {
+    this.session = session;
+    this.queue(() => (session ? this.put('session', session) : this.del('session')));
   }
 
   /** Replace everything with fresh demo data. */
@@ -91,14 +164,53 @@ export class LocalStore {
     migrate(parsed);
     // A backup from the old server version has bcrypt hashes; give those users their demo password.
     for (const u of parsed.users) if (!u.passwordSalt) setPassword(u, demoPassword(u));
-    const previous = this.state;
     this.state = parsed;
-    try { this.save(); } catch (e) { this.state = previous; throw e; }
+    this.save();
   }
 
+  /** Approximate size of the stored data. */
   bytesUsed(): number {
-    try { return (localStorage.getItem(DB_KEY) || '').length * 2; } catch { return 0; }
+    try { return new Blob([JSON.stringify(this.state)]).size; } catch { return 0; }
   }
+
+  /* ----------------------------- internals ----------------------------- */
+
+  private queue(job: () => Promise<void>) {
+    this.writes = this.writes.then(job).catch((err) => {
+      const full = err?.name === 'QuotaExceededError';
+      const msg = full
+        ? 'Browser storage is full, so the last change was not saved. Download a backup from Detection rules, then reset the demo data.'
+        : 'The last change could not be saved in this browser. Reload the page; recent changes may be missing.';
+      console.error('IndexedDB write failed', err);
+      this.zone.run(() => this.saveError.set(msg));
+    });
+  }
+
+  private async reloadFromIdb() {
+    await this.writes;
+    const data = await this.get('db');
+    if (!isValid(data)) return;
+    for (const k of COLLECTIONS) data[k] ??= [];
+    this.zone.run(() => {
+      this.state = data;
+      this.version.update((v) => v + 1);
+    });
+  }
+
+  private tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+    return new Promise((resolve, reject) => {
+      if (!this.idb) return reject(new Error('IndexedDB is not open'));
+      const t = this.idb.transaction(STORE, mode);
+      const req = fn(t.objectStore(STORE));
+      t.oncomplete = () => resolve(req.result);
+      t.onerror = () => reject(t.error ?? req.error);
+      t.onabort = () => reject(t.error ?? new Error('IndexedDB transaction aborted'));
+    });
+  }
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  private get(key: string): Promise<any> { return this.tx('readonly', (s) => s.get(key)); }
+  private put(key: string, value: unknown): Promise<void> { return this.tx('readwrite', (s) => s.put(value, key)).then(() => undefined); }
+  private del(key: string): Promise<void> { return this.tx('readwrite', (s) => s.delete(key)).then(() => undefined); }
 
   private fresh(): Db {
     const data: Db = buildSeed();
@@ -106,9 +218,60 @@ export class LocalStore {
       setPassword(u, u.passwordPlain);
       delete u.passwordPlain;
     }
-    data.meta.storage = 'browser';
+    data.meta.storage = 'indexeddb';
     return data;
   }
+}
+
+function openIdb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    if (typeof indexedDB === 'undefined') return reject(new Error('no indexedDB'));
+    const req = indexedDB.open(IDB_NAME, IDB_VERSION);
+    req.onupgradeneeded = () => {
+      if (!req.result.objectStoreNames.contains(STORE)) req.result.createObjectStore(STORE);
+    };
+    req.onsuccess = () => {
+      const db = req.result;
+      // Another tab opened a newer version of the app: close so it can upgrade.
+      db.onversionchange = () => db.close();
+      resolve(db);
+    };
+    req.onerror = () => reject(req.error);
+    req.onblocked = () => reject(new Error('IndexedDB is blocked by another tab'));
+  });
+}
+
+function isValid(d: Db) {
+  return !!d && Array.isArray(d.users) && d.users.length > 0 && !!d.settings;
+}
+
+function legacyPresent() {
+  try { return [LEGACY_DB_KEY, LEGACY_SESSION_KEY, LEGACY_THEME_KEY].some((k) => localStorage.getItem(k) !== null); } catch { return false; }
+}
+
+function legacyTheme(): 'dark' | 'light' | null {
+  try { const t = localStorage.getItem(LEGACY_THEME_KEY); return t === 'dark' || t === 'light' ? t : null; } catch { return null; }
+}
+
+/** Data and session saved in localStorage by the previous version, if any. */
+function readLegacy(): { db: Db | null; session: StoredSession | null } {
+  try {
+    const raw = localStorage.getItem(LEGACY_DB_KEY);
+    const db = raw ? JSON.parse(raw) : null;
+    const sraw = localStorage.getItem(LEGACY_SESSION_KEY);
+    const session = sraw ? JSON.parse(sraw) : null;
+    return { db: isValid(db) ? db : null, session: session?.userId ? session : null };
+  } catch {
+    return { db: null, session: null };
+  }
+}
+
+function clearLegacy() {
+  try {
+    localStorage.removeItem(LEGACY_DB_KEY);
+    localStorage.removeItem(LEGACY_SESSION_KEY);
+    localStorage.removeItem(LEGACY_THEME_KEY);
+  } catch { /* ignore */ }
 }
 
 /**

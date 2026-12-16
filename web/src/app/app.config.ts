@@ -1,4 +1,4 @@
-import { ApplicationConfig, importProvidersFrom, provideZoneChangeDetection } from '@angular/core';
+import { ApplicationConfig, importProvidersFrom, inject, provideAppInitializer, provideZoneChangeDetection } from '@angular/core';
 import { provideRouter, withComponentInputBinding, withViewTransitions } from '@angular/router';
 import {
   LucideAngularModule, LayoutDashboard, Truck, Warehouse, Receipt, ShieldCheck, Siren, SlidersHorizontal,
@@ -8,10 +8,13 @@ import {
   Download, Upload, RotateCcw, HardDrive, FileSpreadsheet, Building, Link, Unlink, FileUp,
 } from 'lucide-angular';
 import { routes } from './app.routes';
+import { LocalStore } from './data/local-store';
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideZoneChangeDetection({ eventCoalescing: true }),
+    // Load the data from IndexedDB before the first screen is shown.
+    provideAppInitializer(() => inject(LocalStore).init()),
     provideRouter(
       routes,
       withComponentInputBinding(),

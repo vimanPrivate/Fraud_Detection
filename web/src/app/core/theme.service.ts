@@ -1,10 +1,13 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
+import { LocalStore } from '../data/local-store';
 
 type Theme = 'dark' | 'light';
 
+/** Light or dark theme, remembered in IndexedDB (loaded before the first screen). */
 @Injectable({ providedIn: 'root' })
 export class ThemeService {
-  readonly theme = signal<Theme>(this.initial());
+  private store = inject(LocalStore);
+  readonly theme = signal<Theme>(this.store.prefs.theme ?? 'dark');
 
   constructor() {
     this.apply(this.theme());
@@ -14,15 +17,7 @@ export class ThemeService {
     const next: Theme = this.theme() === 'dark' ? 'light' : 'dark';
     this.theme.set(next);
     this.apply(next);
-    try { localStorage.setItem('ffds.theme', next); } catch {}
-  }
-
-  private initial(): Theme {
-    try {
-      const saved = localStorage.getItem('ffds.theme');
-      if (saved === 'light' || saved === 'dark') return saved;
-    } catch {}
-    return 'dark';
+    this.store.savePrefs({ theme: next });
   }
 
   private apply(t: Theme) {

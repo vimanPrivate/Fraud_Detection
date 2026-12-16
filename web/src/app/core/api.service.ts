@@ -12,7 +12,7 @@ import { AuthService } from './auth.service';
 
 /**
  * The screens' only way to read and change data. Everything runs in the browser
- * against LocalApi (saved in localStorage); results are returned as Observables
+ * against LocalApi (saved in IndexedDB); results are returned as Observables
  * so screens work the same way they would with an HTTP back end.
  */
 @Injectable({ providedIn: 'root' })

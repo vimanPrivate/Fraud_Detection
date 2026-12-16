@@ -3,7 +3,7 @@
 Fraud detection for an automobile spare parts importer with several branches, warehouses, suppliers, sales staff and cashiers. Purchases, supplier invoices, payments, stock counts, sales, refunds, daily cash and the bank statement are checked against business rules as soon as they are entered. Anything that doesn't add up is flagged, or held until a manager approves it. All ten scenarios from the brief are implemented, plus bank reconciliation.
 
 - **Angular 19** (standalone components, signals, new control flow)
-- **No server.** All data is stored in the browser's **localStorage**
+- **No server.** All data is stored in the browser's **IndexedDB**
 - Login with role-based screens
 
 ## Run it
@@ -13,7 +13,7 @@ npm run setup     # installs the Angular app's packages (first time only)
 npm start         # http://localhost:4200
 ```
 
-The first time the app opens it creates the demo data in localStorage. There is nothing else to start.
+The first time the app opens it creates the demo data in IndexedDB. There is nothing else to start.
 
 To publish it, run `npm run build` and copy `web/dist/web/browser` to any static host (IIS, Nginx, GitHub Pages, Netlify). Configure the host to serve `index.html` for unknown paths so deep links work.
 
@@ -68,9 +68,11 @@ Every threshold can be changed on the **Detection rules** page (admin only). All
 
 ## How data is stored
 
-- Data saved by an older version of the app is upgraded in place the first time the new version opens.
-- The whole database is one JSON document in `localStorage` under the key `sentinel.db.v1`, about 150 KB with the demo data (browsers allow about 5 MB per site). It is saved after every change.
-- The signed-in user is kept under `sentinel.session` for 8 hours.
+- Data lives in an IndexedDB database called `sentinel`, in one object store `kv` with three records: `db` (the whole application database), `session` (who is signed in, for 8 hours) and `prefs` (light or dark theme).
+- IndexedDB is asynchronous, so the app loads the data once before the first screen appears, works from memory, and writes each change back in the background, in order. If a write ever fails, a message says the change was not saved.
+- Other open tabs are told about changes and reload the data.
+- The app asks the browser to keep the data persistently so it is not cleared under storage pressure. Browsers allow hundreds of MB or more; the demo data is under 100 KB.
+- Data saved by older versions (in localStorage, or an older layout) is moved over and upgraded automatically the first time the new version opens, and the old localStorage copy is then removed.
 - Passwords are stored as salted SHA-256 hashes, not plain text.
 - **Detection rules → Data in this browser** lets an admin download a JSON backup, restore one, or reset to the demo data.
 
@@ -78,14 +80,14 @@ Every threshold can be changed on the **Detection rules** page (admin only). All
 
 - Each browser on each computer has its own separate copy. Users on different PCs do not see each other's entries; for the demo, everyone signs in on the same browser.
 - Clearing the site's browsing data deletes everything, so download a backup first.
-- Anyone with access to the browser can edit the data in DevTools, so the controls (approval limits, independent approval, role checks) show how the system works but cannot be enforced. For real use, move `web/src/app/data/` behind a server or a hosted database with access rules.
+- Anyone with access to the browser can edit the data in DevTools (Application → IndexedDB), so the controls (approval limits, independent approval, role checks) show how the system works but cannot be enforced. For real use, move `web/src/app/data/` behind a server or a hosted database with access rules.
 
 ## Project layout
 
 ```
 web/src/app/
   data/               the back end, running in the browser
-    local-store.ts    loads and saves the database in localStorage; backup, restore, reset; password hashing
+    local-store.ts    loads and saves the database in IndexedDB; moves old localStorage data; backup, restore, reset; password hashing
     local-api.ts      every operation: validation, role checks, independent-approval rules
     rules.ts          fraud rules for scenarios 1-3
     rules-ext.ts      fraud rules for scenarios 4-10
@@ -105,9 +107,10 @@ Screens only talk to `ApiService`. To move to a real back end later, replace its
 
 ## Troubleshooting
 
-- **"This browser blocks local storage"**: private/incognito mode or site settings are blocking storage. Allow it for the site and reload.
-- **"Browser storage is full"**: download a backup, then reset the demo data.
-- **Data looks wrong or out of date**: Detection rules → Reset demo data, or in DevTools run `localStorage.removeItem('sentinel.db.v1')` and reload.
+- **"This browser does not allow the app to store data"**: storage is blocked for the site (some private modes or site settings). Allow it and reload.
+- **"Not saved"** message: the browser refused a write (usually storage full). Download a backup, then reset the demo data.
+- **Data looks wrong or out of date**: Detection rules → Reset demo data, or in DevTools → Application → IndexedDB delete the `sentinel` database and reload.
+- To inspect the data: DevTools → Application → IndexedDB → `sentinel` → `kv`.
 
 ## Adding more scenarios
 

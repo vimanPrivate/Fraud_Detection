@@ -2,45 +2,32 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { Role, User } from './models';
 import { LocalApi } from '../data/local-api';
+import { LocalStore } from '../data/local-store';
 
-const SESSION_KEY = 'sentinel.session';
 const SESSION_HOURS = 8;
 
-interface Session { userId: string; user: User; expiresAt: number; }
-
-function readSession(): Session | null {
-  try {
-    const s = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null') as Session | null;
-    return s && s.expiresAt > Date.now() ? s : null;
-  } catch {
-    return null;
-  }
-}
-
-/** Sign-in state. The session (who is signed in) is kept in localStorage for 8 hours. */
+/** Sign-in state. The session (who is signed in) is kept in IndexedDB for 8 hours. */
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private router = inject(Router);
   private local = inject(LocalApi);
+  private store = inject(LocalStore);
 
-  readonly user = signal<User | null>(readSession()?.user ?? null);
+  // The store has loaded the session from IndexedDB before any screen is shown.
+  readonly user = signal<User | null>(this.store.session?.user ?? null);
   readonly isLoggedIn = computed(() => !!this.user());
 
   async login(username: string, password: string): Promise<User> {
     const user = this.local.login(username, password);
     this.user.set(user);
-    try {
-      localStorage.setItem(SESSION_KEY, JSON.stringify({ userId: user.id, user, expiresAt: Date.now() + SESSION_HOURS * 3600e3 }));
-    } catch {
-      /* storage unavailable - the session lasts until the tab closes */
-    }
+    this.store.saveSession({ userId: user.id, user, expiresAt: Date.now() + SESSION_HOURS * 3600e3 });
     return user;
   }
 
   logout(redirect = true) {
     try { this.local.logout(this.user()); } catch { /* data may have been reset */ }
     this.user.set(null);
-    try { localStorage.removeItem(SESSION_KEY); } catch {}
+    this.store.saveSession(null);
     if (redirect) this.router.navigate(['/login']);
   }
 

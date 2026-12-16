@@ -126,8 +126,11 @@ export class SettingsComponent {
   storage = signal<{ bytes: number; seededAt: string } | null>(null);
   confirmReset = signal(false);
 
+  quotaMb = signal<number | null>(null);
+
   loadStorage() {
     this.api.storageInfo().subscribe((i) => this.storage.set(i));
+    navigator.storage?.estimate?.().then((e) => this.quotaMb.set(e.quota ? Math.round(e.quota / 1048576) : null)).catch(() => {});
   }
 
   exportBackup() {
